@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: capa1-gemelo-ok20
+    runtime: docker
+    dockerfilePath: ./capa1_gemelo/Dockerfile
+    dockerContext: ./capa1_gemelo
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: SENSOR_NOISE_STD_MM
+        value: "0.5"

@@ -1,0 +1,701 @@
+[
+  {
+    "id": "tab_hil_ok20",
+    "type": "tab",
+    "label": "HIL OK-20 (Capa 1 <-> OPC UA Capa 3)",
+    "disabled": false,
+    "info": "Flujo principal HIL: lee MV y SP_Aire del PLC (OPC UA :4840), envia JSON a Capa 1, escribe PV_Altura_Espuma de vuelta al PLC y actualiza el Dashboard SCADA."
+  },
+  {
+    "id": "ui_base_ok20",
+    "type": "ui-base",
+    "name": "SCADA Celda OK-20",
+    "path": "/dashboard",
+    "includeClientData": true,
+    "acceptsClientConfig": [
+      "ui-notification",
+      "ui-control"
+    ],
+    "showPathInSidebar": false,
+    "showPageTitle": true,
+    "navigationStyle": "default",
+    "titleBarStyle": "default"
+  },
+  {
+    "id": "ui_theme_ok20",
+    "type": "ui-theme",
+    "name": "Tema Industrial OK-20",
+    "colors": {
+      "surface": "#ffffff",
+      "primary": "#0f4c81",
+      "bgPage": "#f4f6f9",
+      "groupBg": "#ffffff",
+      "groupOutline": "#d9e2ec"
+    },
+    "sizes": {
+      "density": "default",
+      "pagePadding": "12px",
+      "groupGap": "12px",
+      "groupBorderRadius": "8px",
+      "widgetGap": "12px"
+    }
+  },
+  {
+    "id": "ui_page_scada",
+    "type": "ui-page",
+    "name": "SCADA Celda OK-20",
+    "ui": "ui_base_ok20",
+    "path": "/scada",
+    "icon": "home",
+    "layout": "grid",
+    "theme": "ui_theme_ok20",
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": "0",
+        "cols": "3"
+      },
+      {
+        "name": "Tablet",
+        "px": "576",
+        "cols": "6"
+      },
+      {
+        "name": "Desktop",
+        "px": "1024",
+        "cols": "12"
+      }
+    ],
+    "order": 1,
+    "className": "",
+    "visible": true,
+    "disabled": false
+  },
+  {
+    "id": "ui_group_kpis",
+    "type": "ui-group",
+    "name": "Variables de Proceso (En Vivo)",
+    "page": "ui_page_scada",
+    "width": "12",
+    "height": "1",
+    "order": 1,
+    "showTitle": true,
+    "className": "",
+    "visible": true,
+    "disabled": false
+  },
+  {
+    "id": "ui_group_trends",
+    "type": "ui-group",
+    "name": "Tendencias: Espuma (PV vs SP) y Valvula Dardo (MV)",
+    "page": "ui_page_scada",
+    "width": "8",
+    "height": "1",
+    "order": 2,
+    "showTitle": true,
+    "className": "",
+    "visible": true,
+    "disabled": false
+  },
+  {
+    "id": "ui_group_controls",
+    "type": "ui-group",
+    "name": "Perturbaciones Rougher (Q_in) y Control",
+    "page": "ui_page_scada",
+    "width": "4",
+    "height": "1",
+    "order": 3,
+    "showTitle": true,
+    "className": "",
+    "visible": true,
+    "disabled": false
+  },
+  {
+    "id": "opcua_endpoint_plc",
+    "type": "OpcUa-Endpoint",
+    "endpoint": "${PLC_OPCUA_ENDPOINT}",
+    "secpol": "None",
+    "secmode": "None",
+    "none": true,
+    "login": false,
+    "usercert": false,
+    "usercertificate": "",
+    "userprivatekey": ""
+  },
+  {
+    "id": "inject_cycle_200ms",
+    "type": "inject",
+    "z": "tab_hil_ok20",
+    "name": "Ciclo HIL 200 ms",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "0.2",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "2",
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 150,
+    "y": 120,
+    "wires": [
+      [
+        "fn_prepare_opc_reads",
+        "fn_prepare_twin_post"
+      ]
+    ]
+  },
+  {
+    "id": "fn_prepare_opc_reads",
+    "type": "function",
+    "z": "tab_hil_ok20",
+    "name": "Solicitar MV y SP_Aire al PLC",
+    "func": "const nodeIdMv = global.get('nodeIdMv');\nconst nodeIdSpAire = global.get('nodeIdSpAire');\nreturn [\n    [\n        { topic: nodeIdMv, tagName: 'mv' },\n        { topic: nodeIdSpAire, tagName: 'sp_aire' }\n    ]\n];",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 420,
+    "y": 80,
+    "wires": [
+      [
+        "opcua_client_read"
+      ]
+    ]
+  },
+  {
+    "id": "opcua_client_read",
+    "type": "OpcUa-Client",
+    "z": "tab_hil_ok20",
+    "endpoint": "opcua_endpoint_plc",
+    "action": "read",
+    "deadbandtype": "a",
+    "deadbandvalue": 1,
+    "time": 10,
+    "timeUnit": "s",
+    "certificate": "n",
+    "localfile": "",
+    "localkeyfile": "",
+    "securitymode": "None",
+    "securitypolicy": "None",
+    "useTransport": false,
+    "maxChunkCount": 1,
+    "maxMessageSize": 8192,
+    "receiveBufferSize": 8192,
+    "sendBufferSize": 8192,
+    "setstatusandtime": false,
+    "keepsessionalive": true,
+    "name": "OPC UA Leer MV / SP_Aire",
+    "x": 700,
+    "y": 80,
+    "wires": [
+      [
+        "fn_store_plc_outputs"
+      ],
+      [],
+      []
+    ]
+  },
+  {
+    "id": "fn_store_plc_outputs",
+    "type": "function",
+    "z": "tab_hil_ok20",
+    "name": "Guardar MV y SP_Aire en contexto",
+    "func": "const nodeIdMv = global.get('nodeIdMv');\nconst nodeIdSpAire = global.get('nodeIdSpAire');\nconst value = Number(msg.payload);\nif (Number.isFinite(value)) {\n    if (msg.topic === nodeIdMv) {\n        flow.set('mv_valvula_dardo_pct', value);\n    } else if (msg.topic === nodeIdSpAire) {\n        flow.set('sp_flujo_aire_pct', value);\n    }\n    flow.set('plc_connected', true);\n}\nreturn null;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 980,
+    "y": 80,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "fn_prepare_twin_post",
+    "type": "function",
+    "z": "tab_hil_ok20",
+    "name": "Armar JSON para Capa 1",
+    "func": "const twinApiUrl = global.get('twinApiUrl');\nconst mv = flow.get('mv_valvula_dardo_pct');\nconst spAire = flow.get('sp_flujo_aire_pct');\n\nmsg.method = 'POST';\nmsg.url = `${twinApiUrl}/api/v1/actuators`;\nmsg.headers = { 'Content-Type': 'application/json' };\nmsg.payload = {\n    mv_valvula_dardo_pct: Number.isFinite(mv) ? mv : 50.0,\n    sp_flujo_aire_pct: Number.isFinite(spAire) ? spAire : 50.0\n};\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 410,
+    "y": 180,
+    "wires": [
+      [
+        "http_twin_actuators"
+      ]
+    ]
+  },
+  {
+    "id": "http_twin_actuators",
+    "type": "http request",
+    "z": "tab_hil_ok20",
+    "name": "HTTP POST Capa 1 (Gemelo)",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": true,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 690,
+    "y": 180,
+    "wires": [
+      [
+        "fn_process_twin_response"
+      ]
+    ]
+  },
+  {
+    "id": "fn_process_twin_response",
+    "type": "function",
+    "z": "tab_hil_ok20",
+    "name": "Separar PV (PLC) y Telemetria (SCADA)",
+    "func": "const data = msg.payload;\nif (!data || typeof data.pv_altura_espuma_mm !== 'number') {\n    return [null, null, null, null, null, null, null];\n}\n\nconst nodeIdPv = global.get('nodeIdPv');\nconst spMm = global.get('setpointMm') || 250;\n\nconst msgWritePv = {\n    topic: `${nodeIdPv};datatype=Float`,\n    payload: Number(data.pv_altura_espuma_mm)\n};\n\nconst msgChartPv = { topic: 'PV Espuma (mm)', payload: data.pv_altura_espuma_mm };\nconst msgChartSp = { topic: 'Setpoint (mm)', payload: spMm };\nconst msgChartMv = { topic: 'MV Dardo (%)', payload: data.mv_valvula_dardo_cmd_pct };\n\nconst msgGaugePv = { payload: data.pv_altura_espuma_mm };\nconst msgGaugeMv = { payload: data.lcv_101_posicion_pct };\nconst msgFlowsText = {\n    payload: `H_pulpa: ${data.h_pulpa_m.toFixed(3)} m | Q_in: ${(data.q_in_m3_s * 3600).toFixed(1)} m3/h | Q_out: ${(data.q_out_m3_s * 3600).toFixed(1)} m3/h | Q_air: ${data.q_air_m3_min.toFixed(2)} m3/min`\n};\n\nreturn [\n    msgWritePv,\n    [msgChartPv, msgChartSp],\n    msgChartMv,\n    msgGaugePv,\n    msgGaugeMv,\n    msgFlowsText\n];",
+    "outputs": 6,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 990,
+    "y": 180,
+    "wires": [
+      [
+        "opcua_client_write"
+      ],
+      [
+        "ui_chart_froth"
+      ],
+      [
+        "ui_chart_mv"
+      ],
+      [
+        "ui_gauge_pv"
+      ],
+      [
+        "ui_gauge_mv"
+      ],
+      [
+        "ui_text_flows"
+      ]
+    ]
+  },
+  {
+    "id": "opcua_client_write",
+    "type": "OpcUa-Client",
+    "z": "tab_hil_ok20",
+    "endpoint": "opcua_endpoint_plc",
+    "action": "write",
+    "deadbandtype": "a",
+    "deadbandvalue": 1,
+    "time": 10,
+    "timeUnit": "s",
+    "certificate": "n",
+    "localfile": "",
+    "localkeyfile": "",
+    "securitymode": "None",
+    "securitypolicy": "None",
+    "useTransport": false,
+    "maxChunkCount": 1,
+    "maxMessageSize": 8192,
+    "receiveBufferSize": 8192,
+    "sendBufferSize": 8192,
+    "setstatusandtime": false,
+    "keepsessionalive": true,
+    "name": "OPC UA Escribir PV_Altura_Espuma",
+    "x": 1330,
+    "y": 100,
+    "wires": [
+      [],
+      [],
+      []
+    ]
+  },
+  {
+    "id": "ui_gauge_pv",
+    "type": "ui-gauge",
+    "z": "tab_hil_ok20",
+    "name": "PV Altura Espuma",
+    "group": "ui_group_kpis",
+    "order": 1,
+    "width": "4",
+    "height": "3",
+    "gtype": "gauge-half",
+    "gstyle": "needle",
+    "title": "LIT-101 Altura Espuma (mm)",
+    "units": "mm",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": "0",
+        "color": "#d9534f"
+      },
+      {
+        "from": "150",
+        "color": "#5cb85c"
+      },
+      {
+        "from": "350",
+        "color": "#f0ad4e"
+      }
+    ],
+    "min": 0,
+    "max": 500,
+    "sizeThickness": 16,
+    "sizeGap": 4,
+    "sizeKeyThickness": 8,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "x": 1300,
+    "y": 240,
+    "wires": []
+  },
+  {
+    "id": "ui_gauge_mv",
+    "type": "ui-gauge",
+    "z": "tab_hil_ok20",
+    "name": "LCV-101 Valvula Dardo",
+    "group": "ui_group_kpis",
+    "order": 2,
+    "width": "4",
+    "height": "3",
+    "gtype": "gauge-half",
+    "gstyle": "needle",
+    "title": "LCV-101 Valvula Dardo (%)",
+    "units": "%",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": "0",
+        "color": "#0275d8"
+      },
+      {
+        "from": "80",
+        "color": "#f0ad4e"
+      }
+    ],
+    "min": 0,
+    "max": 100,
+    "sizeThickness": 16,
+    "sizeGap": 4,
+    "sizeKeyThickness": 8,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "x": 1310,
+    "y": 290,
+    "wires": []
+  },
+  {
+    "id": "ui_text_flows",
+    "type": "ui-text",
+    "z": "tab_hil_ok20",
+    "group": "ui_group_kpis",
+    "order": 3,
+    "width": "4",
+    "height": "3",
+    "name": "Resumen Hidrodinamico",
+    "label": "Estado Hidrodinamico OK-20",
+    "format": "{{msg.payload}}",
+    "layout": "col-center",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "#243b53",
+    "className": "",
+    "x": 1310,
+    "y": 340,
+    "wires": []
+  },
+  {
+    "id": "ui_chart_froth",
+    "type": "ui-chart",
+    "z": "tab_hil_ok20",
+    "group": "ui_group_trends",
+    "name": "Tendencia Espuma PV vs SP",
+    "label": "Altura de Espuma: PV vs Setpoint (mm)",
+    "order": 1,
+    "chartType": "line",
+    "category": "topic",
+    "categoryType": "msg",
+    "xAxisLabel": "Tiempo",
+    "xAxisProperty": "",
+    "xAxisPropertyType": "timestamp",
+    "xAxisType": "time",
+    "xAxisFormat": "",
+    "xAxisFormatType": "auto",
+    "yAxisLabel": "mm",
+    "yAxisProperty": "payload",
+    "ymin": "0",
+    "ymax": "500",
+    "bins": 10,
+    "action": "append",
+    "stackSeries": false,
+    "pointShape": "false",
+    "pointRadius": 2,
+    "showLegend": true,
+    "removeOlder": "2",
+    "removeOlderUnit": "60",
+    "removeOlderPoints": "300",
+    "colors": [
+      "#0f4c81",
+      "#d9534f"
+    ],
+    "textColor": [
+      "#666666"
+    ],
+    "textColorDefault": true,
+    "gridColor": [
+      "#e5e5e5"
+    ],
+    "gridColorDefault": true,
+    "width": "8",
+    "height": "5",
+    "className": "",
+    "x": 1320,
+    "y": 150,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "ui_chart_mv",
+    "type": "ui-chart",
+    "z": "tab_hil_ok20",
+    "group": "ui_group_trends",
+    "name": "Tendencia MV Valvula Dardo",
+    "label": "Salida PID — Valvula Dardo LCV-101 (%)",
+    "order": 2,
+    "chartType": "line",
+    "category": "topic",
+    "categoryType": "msg",
+    "xAxisLabel": "Tiempo",
+    "xAxisProperty": "",
+    "xAxisPropertyType": "timestamp",
+    "xAxisType": "time",
+    "xAxisFormat": "",
+    "xAxisFormatType": "auto",
+    "yAxisLabel": "%",
+    "yAxisProperty": "payload",
+    "ymin": "0",
+    "ymax": "100",
+    "bins": 10,
+    "action": "append",
+    "stackSeries": false,
+    "pointShape": "false",
+    "pointRadius": 2,
+    "showLegend": true,
+    "removeOlder": "2",
+    "removeOlderUnit": "60",
+    "removeOlderPoints": "300",
+    "colors": [
+      "#2ca02c"
+    ],
+    "textColor": [
+      "#666666"
+    ],
+    "textColorDefault": true,
+    "gridColor": [
+      "#e5e5e5"
+    ],
+    "gridColorDefault": true,
+    "width": "8",
+    "height": "4",
+    "className": "",
+    "x": 1320,
+    "y": 195,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "ui_slider_qin",
+    "type": "ui-slider",
+    "z": "tab_hil_ok20",
+    "group": "ui_group_controls",
+    "name": "Perturbacion Q_in",
+    "label": "Alimentacion Rougher Q_in (m3/s)",
+    "tooltip": "Nominal: 0.08 m3/s",
+    "order": 1,
+    "width": "4",
+    "height": "2",
+    "passthru": false,
+    "outs": "end",
+    "topic": "q_in",
+    "topicType": "str",
+    "thumbLabel": "true",
+    "showTicks": "always",
+    "min": 0.04,
+    "max": 0.14,
+    "step": 0.005,
+    "className": "",
+    "iconPrepend": "",
+    "iconAppend": "",
+    "color": "#0f4c81",
+    "colorTrack": "",
+    "colorThumb": "",
+    "x": 170,
+    "y": 340,
+    "wires": [
+      [
+        "fn_prepare_disturbance"
+      ]
+    ]
+  },
+  {
+    "id": "fn_prepare_disturbance",
+    "type": "function",
+    "z": "tab_hil_ok20",
+    "name": "POST Perturbacion Q_in",
+    "func": "const twinApiUrl = global.get('twinApiUrl');\nmsg.method = 'POST';\nmsg.url = `${twinApiUrl}/api/v1/disturbance`;\nmsg.headers = { 'Content-Type': 'application/json' };\nmsg.payload = { q_in_m3_s: Number(msg.payload) };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 430,
+    "y": 340,
+    "wires": [
+      [
+        "http_twin_control"
+      ]
+    ]
+  },
+  {
+    "id": "ui_button_reset",
+    "type": "ui-button",
+    "z": "tab_hil_ok20",
+    "group": "ui_group_controls",
+    "name": "Reset Celda OK-20",
+    "label": "Reiniciar Celda OK-20",
+    "order": 2,
+    "width": "4",
+    "height": "1",
+    "emulateClick": false,
+    "tooltip": "Restaura el punto de equilibrio (250 mm, 50%)",
+    "color": "#ffffff",
+    "bgcolor": "#d9534f",
+    "className": "",
+    "icon": "refresh",
+    "iconPosition": "left",
+    "payload": "reset",
+    "payloadType": "str",
+    "topic": "reset",
+    "topicType": "str",
+    "buttonColor": "",
+    "textColor": "",
+    "iconColor": "",
+    "enableClick": true,
+    "enablePointerdown": false,
+    "pointerdownPayload": "",
+    "pointerdownPayloadType": "str",
+    "enablePointerup": false,
+    "pointerupPayload": "",
+    "pointerupPayloadType": "str",
+    "x": 170,
+    "y": 410,
+    "wires": [
+      [
+        "fn_prepare_reset"
+      ]
+    ]
+  },
+  {
+    "id": "fn_prepare_reset",
+    "type": "function",
+    "z": "tab_hil_ok20",
+    "name": "POST Reset Capa 1",
+    "func": "const twinApiUrl = global.get('twinApiUrl');\nmsg.method = 'POST';\nmsg.url = `${twinApiUrl}/api/v1/reset`;\nmsg.headers = { 'Content-Type': 'application/json' };\nmsg.payload = {};\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 420,
+    "y": 410,
+    "wires": [
+      [
+        "http_twin_control"
+      ]
+    ]
+  },
+  {
+    "id": "http_twin_control",
+    "type": "http request",
+    "z": "tab_hil_ok20",
+    "name": "HTTP POST Control Capa 1",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": true,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 700,
+    "y": 375,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "catch_all_errors",
+    "type": "catch",
+    "z": "tab_hil_ok20",
+    "name": "Capturar errores de red",
+    "scope": null,
+    "uncaught": false,
+    "x": 170,
+    "y": 490,
+    "wires": [
+      [
+        "debug_errors"
+      ]
+    ]
+  },
+  {
+    "id": "debug_errors",
+    "type": "debug",
+    "z": "tab_hil_ok20",
+    "name": "Log Errores HIL",
+    "active": true,
+    "tosidebar": true,
+    "console": true,
+    "tostatus": false,
+    "complete": "error",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 420,
+    "y": 490,
+    "wires": []
+  }
+]

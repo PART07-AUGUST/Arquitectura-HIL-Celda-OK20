@@ -1,0 +1,29 @@
+services:
+  capa1-gemelo:
+    build:
+      context: ./capa1_gemelo
+    container_name: ok20-capa1-gemelo
+    ports:
+      - "8000:8000"
+    environment:
+      PORT: "8000"
+      SENSOR_NOISE_STD_MM: "${SENSOR_NOISE_STD_MM:-0.5}"
+    restart: unless-stopped
+
+  capa2-nodered:
+    build:
+      context: ./capa2_nodered
+    container_name: ok20-capa2-nodered
+    ports:
+      - "1880:1880"
+    environment:
+      PORT: "1880"
+      TWIN_API_URL: "${TWIN_API_URL:-http://capa1-gemelo:8000}"
+      PLC_OPCUA_ENDPOINT: "${PLC_OPCUA_ENDPOINT:-opc.tcp://192.168.50.10:4840}"
+      NODE_ID_PV: "${NODE_ID_PV:-ns=4;s=\"DB_Flotacion_OK20\".\"PV_Altura_Espuma\"}"
+      NODE_ID_MV: "${NODE_ID_MV:-ns=4;s=\"DB_Flotacion_OK20\".\"MV_Valvula_Dardo\"}"
+      NODE_ID_SP_AIRE: "${NODE_ID_SP_AIRE:-ns=4;s=\"DB_Flotacion_OK20\".\"SP_Flujo_Aire\"}"
+      SETPOINT_ESPUMA_MM: "${SETPOINT_ESPUMA_MM:-250}"
+    depends_on:
+      - capa1-gemelo
+    restart: unless-stopped

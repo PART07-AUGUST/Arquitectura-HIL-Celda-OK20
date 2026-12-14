@@ -1,0 +1,16 @@
+FROM nodered/node-red:4.0.9
+
+USER node-red
+
+WORKDIR /usr/src/node-red
+COPY package.json /data/package.json
+RUN cd /data && npm install --omit=dev --no-audit --no-fund
+
+COPY settings.js /data/settings.js
+COPY flows.json /data/flows.json
+
+ENV PORT=1880
+
+EXPOSE 1880
+
+CMD ["npm", "start", "--", "--userDir", "/data"]
