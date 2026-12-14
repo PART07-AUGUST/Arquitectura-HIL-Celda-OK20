@@ -8,4 +8,4 @@ services:
     healthCheckPath: /health
     envVars:
       - key: SENSOR_NOISE_STD_MM
-        value: "0.5"
+        value: "1.2"

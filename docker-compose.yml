@@ -7,7 +7,7 @@ services:
       - "8000:8000"
     environment:
       PORT: "8000"
-      SENSOR_NOISE_STD_MM: "${SENSOR_NOISE_STD_MM:-0.5}"
+      SENSOR_NOISE_STD_MM: "${SENSOR_NOISE_STD_MM:-1.2}"
     restart: unless-stopped
 
   capa2-nodered:
@@ -20,9 +20,10 @@ services:
       PORT: "1880"
       TWIN_API_URL: "${TWIN_API_URL:-http://capa1-gemelo:8000}"
       PLC_OPCUA_ENDPOINT: "${PLC_OPCUA_ENDPOINT:-opc.tcp://192.168.50.10:4840}"
-      NODE_ID_PV: "${NODE_ID_PV:-ns=4;s=\"DB_Flotacion_OK20\".\"PV_Altura_Espuma\"}"
-      NODE_ID_MV: "${NODE_ID_MV:-ns=4;s=\"DB_Flotacion_OK20\".\"MV_Valvula_Dardo\"}"
-      NODE_ID_SP_AIRE: "${NODE_ID_SP_AIRE:-ns=4;s=\"DB_Flotacion_OK20\".\"SP_Flujo_Aire\"}"
+      NODE_ID_PV: "${NODE_ID_PV:-ns=3;s=\"DB_Flotacion_OK20\".\"PV_Altura_Espuma\"}"
+      NODE_ID_MV: "${NODE_ID_MV:-ns=3;s=\"DB_Flotacion_OK20\".\"MV_Valvula_Dardo\"}"
+      NODE_ID_QIN: "${NODE_ID_QIN:-ns=3;s=\"DB_Flotacion_OK20\".\"Perturbacion_Qin\"}"
+      NODE_ID_QAIR: "${NODE_ID_QAIR:-ns=3;s=\"DB_Flotacion_OK20\".\"Flujo_Aire_Qair\"}"
       SETPOINT_ESPUMA_MM: "${SETPOINT_ESPUMA_MM:-250}"
     depends_on:
       - capa1-gemelo

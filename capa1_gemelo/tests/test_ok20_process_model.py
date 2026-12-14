@@ -4,54 +4,69 @@ from src.domain.cell_parameters import CellParameters
 from src.domain.ok20_process_model import Ok20ProcessModel
 
 
-def test_steady_state_holds_froth_at_250mm() -> None:
-    params = CellParameters(sensor_noise_std_mm=0.0)
-    model = Ok20ProcessModel(parameters=params)
-
-    for _ in range(200):
-        state = model.step(0.05)
-
-    assert state.pulp_height_m == pytest.approx(2.75, abs=1e-3)
-    assert state.froth_height_mm == pytest.approx(250.0, abs=0.5)
-    assert state.feed_flow_m3_s == pytest.approx(state.discharge_flow_m3_s, abs=1e-4)
+def _deterministic_params() -> CellParameters:
+    return CellParameters(
+        feed_wave_amplitude_m3_h=0.0,
+        feed_noise_std_m3_h=0.0,
+        air_wave_amplitude_nm3_min=0.0,
+        air_noise_std_nm3_min=0.0,
+        sensor_noise_std_mm=0.0,
+    )
 
 
-def test_opening_dart_valve_lowers_pulp_and_increases_froth_depth() -> None:
-    params = CellParameters(sensor_noise_std_mm=0.0)
-    model = Ok20ProcessModel(parameters=params)
+def test_initial_conditions_match_official_table() -> None:
+    model = Ok20ProcessModel(parameters=_deterministic_params())
+    state = model.get_state()
 
-    model.set_actuators(dart_valve_pct=75.0)
-    for _ in range(200):
-        state = model.step(0.05)
-
-    assert state.pulp_height_m < 2.75
-    assert state.froth_height_mm > 250.0
-
-
-def test_increasing_feed_flow_raises_pulp_and_reduces_froth_depth() -> None:
-    params = CellParameters(sensor_noise_std_mm=0.0)
-    model = Ok20ProcessModel(parameters=params)
-
-    model.set_feed_flow(0.11)
-    for _ in range(200):
-        state = model.step(0.05)
-
-    assert state.pulp_height_m > 2.75
-    assert state.froth_height_mm < 250.0
+    assert state.h_pulpa == 2.28
+    assert state.h_espuma_mm == 250.0
+    assert state.q_in == 150.0
+    assert state.q_air == 6.5
+    assert state.valvula_colas_pct == 52.0
+    assert state.t_sim == 0.0
 
 
-def test_reset_restores_initial_operating_point() -> None:
-    params = CellParameters(sensor_noise_std_mm=0.0)
-    model = Ok20ProcessModel(parameters=params)
+def test_opening_dart_valve_lowers_pulp_and_raises_froth_height() -> None:
+    model = Ok20ProcessModel(parameters=_deterministic_params())
+    initial = model.step(dt_seconds=0.5, mv_valvula_pct=52.0, sp_aire=6.5)
 
-    model.set_actuators(dart_valve_pct=80.0, air_valve_pct=90.0)
-    model.set_feed_flow(0.12)
-    for _ in range(100):
-        model.step(0.05)
+    for _ in range(40):
+        after_open = model.step(dt_seconds=0.5, mv_valvula_pct=85.0, sp_aire=6.5)
 
-    reset_state = model.reset()
-    assert reset_state.simulation_time_s == 0.0
-    assert reset_state.pulp_height_m == pytest.approx(2.75, abs=1e-4)
-    assert reset_state.froth_height_mm == pytest.approx(250.0, abs=0.5)
-    assert reset_state.dart_valve_position_pct == 50.0
-    assert reset_state.air_valve_position_pct == 50.0
+    assert after_open.h_pulpa < initial.h_pulpa
+    assert after_open.h_espuma_mm > initial.h_espuma_mm
+
+
+def test_increasing_feed_flow_reduces_froth_depth() -> None:
+    model = Ok20ProcessModel(parameters=_deterministic_params())
+    model.set_manual_q_in(168.0)
+
+    baseline = model.step(dt_seconds=0.5, mv_valvula_pct=52.0, sp_aire=6.5)
+    for _ in range(40):
+        later = model.step(dt_seconds=0.5, mv_valvula_pct=52.0, sp_aire=6.5)
+
+    assert later.h_pulpa > baseline.h_pulpa
+    assert later.h_espuma_mm < baseline.h_espuma_mm
+
+
+def test_increasing_air_flow_reduces_froth_via_gas_holdup() -> None:
+    model = Ok20ProcessModel(parameters=_deterministic_params())
+    low_air = model.step(dt_seconds=0.5, mv_valvula_pct=65.81, sp_aire=4.5)
+    model.reset()
+    high_air = model.step(dt_seconds=0.5, mv_valvula_pct=65.81, sp_aire=8.5)
+
+    assert high_air.h_espuma_mm < low_air.h_espuma_mm
+    assert high_air.q_concentrado > low_air.q_concentrado
+
+
+def test_pulp_height_is_clamped_to_official_limits() -> None:
+    model = Ok20ProcessModel(parameters=_deterministic_params())
+    model.set_manual_q_in(210.0)
+    for _ in range(600):
+        high = model.step(dt_seconds=1.0, mv_valvula_pct=0.0, sp_aire=6.5)
+    assert high.h_pulpa == pytest.approx(2.68, abs=1e-4)
+
+    model.set_manual_q_in(90.0)
+    for _ in range(600):
+        low = model.step(dt_seconds=1.0, mv_valvula_pct=100.0, sp_aire=6.5)
+    assert low.h_pulpa == pytest.approx(1.50, abs=1e-4)

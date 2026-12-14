@@ -1,15 +1,12 @@
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from src.api.actuator_command import ActuatorCommand
 from src.api.disturbance_command import DisturbanceCommand
 from src.api.health_response import HealthResponse
-from src.api.telemetry_response import TelemetryResponse
-from src.application.simulation_engine import SimulationEngine
+from src.api.step_command import StepCommand
+from src.api.step_response import StepResponse
 from src.domain.cell_parameters import CellParameters
 from src.domain.ok20_process_model import Ok20ProcessModel
 
@@ -24,21 +21,11 @@ def create_app(parameters: CellParameters | None = None) -> FastAPI:
             resolved_params = CellParameters()
 
     model = Ok20ProcessModel(parameters=resolved_params)
-    engine = SimulationEngine(model=model)
-
-    @asynccontextmanager
-    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        await engine.start()
-        try:
-            yield
-        finally:
-            await engine.stop()
 
     app = FastAPI(
-        title="Capa 1 — Gemelo Digital Celda OK-20",
-        description="Simulador hidrodinamico HIL para celda de flotacion Rougher OK-20.",
-        version="1.0.0",
-        lifespan=lifespan,
+        title="Capa 1 — Gemelo Digital Celda Outokumpu OK-20",
+        description="Planta virtual hidrodinamica HIL para celda de flotacion Rougher OK-20.",
+        version="2.0.0",
     )
 
     app.add_middleware(
@@ -51,33 +38,31 @@ def create_app(parameters: CellParameters | None = None) -> FastAPI:
 
     @app.get("/health", response_model=HealthResponse, tags=["Health"])
     async def get_health() -> HealthResponse:
-        state = engine.get_state()
-        return HealthResponse(
-            status="ok",
-            simulation_running=engine.is_running,
-            simulation_time_s=state.simulation_time_s,
+        state = model.get_state()
+        return HealthResponse(status="ok", t_sim=state.t_sim)
+
+    @app.post("/step", response_model=StepResponse, tags=["Process"])
+    async def advance_step(command: StepCommand | None = None) -> StepResponse:
+        resolved = command or StepCommand()
+        state = model.step(
+            dt_seconds=resolved.dt,
+            mv_valvula_pct=resolved.mv_valvula,
+            sp_aire=resolved.sp_aire,
         )
+        return StepResponse.from_state(state)
 
-    @app.get("/api/v1/state", response_model=TelemetryResponse, tags=["Process"])
-    async def get_state() -> TelemetryResponse:
-        return TelemetryResponse.from_state(engine.get_state())
+    @app.get("/api/v1/state", response_model=StepResponse, tags=["Process"])
+    async def get_state() -> StepResponse:
+        return StepResponse.from_state(model.get_state())
 
-    @app.post("/api/v1/actuators", response_model=TelemetryResponse, tags=["Process"])
-    async def update_actuators(command: ActuatorCommand) -> TelemetryResponse:
-        state = engine.apply_actuators(
-            dart_valve_pct=command.mv_valvula_dardo_pct,
-            air_valve_pct=command.sp_flujo_aire_pct,
-        )
-        return TelemetryResponse.from_state(state)
+    @app.post("/api/v1/disturbance", response_model=StepResponse, tags=["Process"])
+    async def update_disturbance(command: DisturbanceCommand) -> StepResponse:
+        state = model.set_manual_q_in(q_in_m3_h=command.q_in_m3_h)
+        return StepResponse.from_state(state)
 
-    @app.post("/api/v1/disturbance", response_model=TelemetryResponse, tags=["Process"])
-    async def update_disturbance(command: DisturbanceCommand) -> TelemetryResponse:
-        state = engine.apply_disturbance(feed_flow_m3_s=command.q_in_m3_s)
-        return TelemetryResponse.from_state(state)
-
-    @app.post("/api/v1/reset", response_model=TelemetryResponse, tags=["Process"])
-    async def reset_simulation() -> TelemetryResponse:
-        return TelemetryResponse.from_state(engine.reset())
+    @app.post("/api/v1/reset", response_model=StepResponse, tags=["Process"])
+    async def reset_simulation() -> StepResponse:
+        return StepResponse.from_state(model.reset())
 
     return app
 

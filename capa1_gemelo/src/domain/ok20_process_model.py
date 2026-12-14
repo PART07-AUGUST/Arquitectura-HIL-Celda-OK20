@@ -1,14 +1,14 @@
 import math
+import threading
 
-from src.domain.air_valve_actuator import AirValveActuator
 from src.domain.cell_parameters import CellParameters
 from src.domain.cell_state import CellState
-from src.domain.dart_valve_actuator import DartValveActuator
+from src.domain.disturbance_generator import DisturbanceGenerator
 from src.domain.level_sensor import LevelSensor
 
 
 class Ok20ProcessModel:
-    """Hydrodynamic digital twin of an OK-20 Rougher flotation cell."""
+    """Euler-integrated hydrodynamic digital twin of the Outokumpu OK-20 cell."""
 
     def __init__(
         self,
@@ -16,105 +16,104 @@ class Ok20ProcessModel:
         rng_seed: int | None = None,
     ) -> None:
         self._params = parameters or CellParameters()
-        self._dart_valve = DartValveActuator(
-            initial_position_pct=self._params.initial_dart_valve_pct,
-            time_constant_s=self._params.dart_valve_time_constant_s,
-        )
-        self._air_valve = AirValveActuator(
-            initial_position_pct=self._params.initial_air_valve_pct,
-            time_constant_s=self._params.air_valve_time_constant_s,
-            nominal_air_flow_m3_min=self._params.nominal_air_flow_m3_min,
-        )
-        self._sensor = LevelSensor(
-            overflow_lip_height_m=self._params.overflow_lip_height_m,
-            air_level_gain_m=self._params.air_level_gain_m,
-            nominal_air_fraction=self._params.initial_air_valve_pct / 100.0,
-            noise_std_mm=self._params.sensor_noise_std_mm,
-            rng_seed=rng_seed,
-        )
-        self._simulation_time_s: float = 0.0
-        self._pulp_height_m: float = self._params.initial_pulp_height_m
-        self._feed_flow_m3_s: float = self._params.nominal_feed_flow_m3_s
-        self._last_froth_height_mm: float = self._sensor.measure_froth_height_mm(
-            self._pulp_height_m,
-            self._air_valve.opening_fraction,
-        )
+        self._disturbance = DisturbanceGenerator(parameters=self._params, rng_seed=rng_seed)
+        self._sensor = LevelSensor(parameters=self._params, rng_seed=rng_seed)
+        self._lock = threading.Lock()
+        self._state = self._build_initial_state()
 
     @property
     def parameters(self) -> CellParameters:
         return self._params
 
-    def set_actuators(
+    def get_state(self) -> CellState:
+        with self._lock:
+            return self._state
+
+    def set_manual_q_in(self, q_in_m3_h: float | None) -> CellState:
+        with self._lock:
+            self._disturbance.set_manual_q_in(q_in_m3_h)
+            if q_in_m3_h is not None:
+                clamped = self._disturbance.manual_q_in_m3_h
+                self._state = CellState(
+                    h_pulpa=self._state.h_pulpa,
+                    h_espuma_mm=self._state.h_espuma_mm,
+                    q_in=round(clamped if clamped is not None else self._state.q_in, 2),
+                    q_out=self._state.q_out,
+                    q_concentrado=self._state.q_concentrado,
+                    q_air=self._state.q_air,
+                    valvula_colas_pct=self._state.valvula_colas_pct,
+                    t_sim=self._state.t_sim,
+                )
+            return self._state
+
+    def step(
         self,
-        dart_valve_pct: float | None = None,
-        air_valve_pct: float | None = None,
-    ) -> None:
-        if dart_valve_pct is not None:
-            self._dart_valve.set_command(dart_valve_pct)
-        if air_valve_pct is not None:
-            self._air_valve.set_command(air_valve_pct)
-
-    def set_feed_flow(self, feed_flow_m3_s: float) -> None:
-        if feed_flow_m3_s < 0.0:
-            raise ValueError("feed_flow_m3_s must be non-negative")
-        self._feed_flow_m3_s = float(feed_flow_m3_s)
-
-    def step(self, dt_s: float) -> CellState:
+        dt_seconds: float | None = None,
+        mv_valvula_pct: float | None = None,
+        sp_aire: float | None = None,
+    ) -> CellState:
+        dt_s = self._params.default_dt_s if dt_seconds is None else float(dt_seconds)
         if dt_s <= 0.0:
-            raise ValueError("dt_s must be positive")
+            raise ValueError("dt_seconds must be positive")
 
-        self._dart_valve.step(dt_s)
-        self._air_valve.step(dt_s)
-        self._pulp_height_m = self._integrate_rk4(self._pulp_height_m, dt_s)
-        self._simulation_time_s += dt_s
-        self._last_froth_height_mm = self._sensor.measure_froth_height_mm(
-            self._pulp_height_m,
-            self._air_valve.opening_fraction,
-        )
-        return self.get_state()
+        with self._lock:
+            dt_hours = dt_s / 3600.0
+            next_t_sim = self._state.t_sim + dt_s
+
+            q_in = self._disturbance.sample_feed_flow_m3_h(next_t_sim)
+            q_air = self._disturbance.sample_air_flow_nm3_min(next_t_sim, sp_aire=sp_aire)
+
+            valve_cmd = (
+                self._state.valvula_colas_pct
+                if mv_valvula_pct is None
+                else float(mv_valvula_pct)
+            )
+            u_v = max(0.0, min(100.0, valve_cmd)) / 100.0
+
+            h_current = self._state.h_pulpa
+            q_out = (
+                self._params.valve_kv_m3_h
+                * u_v
+                * math.sqrt(max(0.1, h_current / self._params.reference_pulp_height_m))
+            )
+            q_concentrado = self._params.nominal_concentrate_flow_m3_h * (
+                q_air / self._params.nominal_air_flow_nm3_min
+            )
+            dh_dt = (q_in - q_out - q_concentrado) / self._params.cross_section_area_m2
+            h_next = max(
+                self._params.min_pulp_height_m,
+                min(self._params.max_pulp_height_m, h_current + dh_dt * dt_hours),
+            )
+            h_espuma_mm = self._sensor.measure_froth_height_mm(h_next, q_air)
+
+            self._state = CellState(
+                h_pulpa=round(h_next, 4),
+                h_espuma_mm=round(h_espuma_mm, 2),
+                q_in=round(q_in, 2),
+                q_out=round(q_out, 2),
+                q_concentrado=round(q_concentrado, 2),
+                q_air=round(q_air, 2),
+                valvula_colas_pct=round(u_v * 100.0, 2),
+                t_sim=round(next_t_sim, 3),
+            )
+            return self._state
 
     def reset(self) -> CellState:
-        self._simulation_time_s = 0.0
-        self._pulp_height_m = self._params.initial_pulp_height_m
-        self._feed_flow_m3_s = self._params.nominal_feed_flow_m3_s
-        self._dart_valve.reset(self._params.initial_dart_valve_pct)
-        self._air_valve.reset(self._params.initial_air_valve_pct)
-        self._last_froth_height_mm = self._sensor.measure_froth_height_mm(
-            self._pulp_height_m,
-            self._air_valve.opening_fraction,
-        )
-        return self.get_state()
+        with self._lock:
+            self._disturbance.set_manual_q_in(None)
+            self._state = self._build_initial_state()
+            return self._state
 
-    def get_state(self) -> CellState:
+    def _build_initial_state(self) -> CellState:
+        initial_u_v = self._params.initial_dart_valve_pct / 100.0
+        initial_q_out = self._params.valve_kv_m3_h * initial_u_v
         return CellState(
-            simulation_time_s=round(self._simulation_time_s, 3),
-            pulp_height_m=round(self._pulp_height_m, 4),
-            froth_height_mm=round(self._last_froth_height_mm, 2),
-            feed_flow_m3_s=round(self._feed_flow_m3_s, 5),
-            discharge_flow_m3_s=round(self._compute_discharge_flow(self._pulp_height_m), 5),
-            air_flow_m3_min=round(self._air_valve.air_flow_m3_min, 3),
-            dart_valve_command_pct=round(self._dart_valve.command_pct, 2),
-            dart_valve_position_pct=round(self._dart_valve.position_pct, 2),
-            air_valve_command_pct=round(self._air_valve.command_pct, 2),
-            air_valve_position_pct=round(self._air_valve.position_pct, 2),
+            h_pulpa=self._params.initial_pulp_height_m,
+            h_espuma_mm=self._params.initial_froth_height_mm,
+            q_in=self._params.nominal_feed_flow_m3_h,
+            q_out=round(initial_q_out, 2),
+            q_concentrado=self._params.nominal_concentrate_flow_m3_h,
+            q_air=self._params.nominal_air_flow_nm3_min,
+            valvula_colas_pct=self._params.initial_dart_valve_pct,
+            t_sim=0.0,
         )
-
-    def _compute_discharge_flow(self, pulp_height_m: float) -> float:
-        safe_height = max(0.0, pulp_height_m)
-        return (
-            self._params.dart_valve_cv
-            * self._dart_valve.opening_fraction
-            * math.sqrt(safe_height)
-        )
-
-    def _dh_dt(self, pulp_height_m: float) -> float:
-        q_out = self._compute_discharge_flow(pulp_height_m)
-        return (self._feed_flow_m3_s - q_out) / self._params.cross_section_area_m2
-
-    def _integrate_rk4(self, height_m: float, dt_s: float) -> float:
-        k1 = self._dh_dt(height_m)
-        k2 = self._dh_dt(height_m + 0.5 * dt_s * k1)
-        k3 = self._dh_dt(height_m + 0.5 * dt_s * k2)
-        k4 = self._dh_dt(height_m + dt_s * k3)
-        next_height = height_m + (dt_s / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
-        return max(0.0, min(self._params.overflow_lip_height_m, next_height))

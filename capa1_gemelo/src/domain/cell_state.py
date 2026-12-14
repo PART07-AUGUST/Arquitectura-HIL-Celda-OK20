@@ -5,13 +5,11 @@ from dataclasses import dataclass
 class CellState:
     """Immutable snapshot of the OK-20 flotation cell state."""
 
-    simulation_time_s: float
-    pulp_height_m: float
-    froth_height_mm: float
-    feed_flow_m3_s: float
-    discharge_flow_m3_s: float
-    air_flow_m3_min: float
-    dart_valve_command_pct: float
-    dart_valve_position_pct: float
-    air_valve_command_pct: float
-    air_valve_position_pct: float
+    h_pulpa: float
+    h_espuma_mm: float
+    q_in: float
+    q_out: float
+    q_concentrado: float
+    q_air: float
+    valvula_colas_pct: float
+    t_sim: float

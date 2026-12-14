@@ -1,23 +1,23 @@
-# Arquitectura HIL — Celda de Flotación Rougher OK-20
+# Arquitectura HIL — Celda de Flotación Rougher Outokumpu OK-20
 
-Arquitectura **Hardware-in-the-Loop (HIL)** en 3 capas para el control de altura de espuma en una celda de flotación **OK-20**:
+Arquitectura **Hardware-in-the-Loop (HIL)** en 3 capas alineada a la especificación oficial del proyecto:
 
 1. **Capa 1 (`capa1_gemelo/`) — Gemelo Digital de Proceso (Python + FastAPI):**
-   * Motor hidrodinámico ($\frac{dH_{pulpa}}{dt} = \frac{Q_{in} - Q_{out}}{A}$) integrado con RK4 (`dt = 50 ms`).
-   * Actuadores simulados (`LCV-101` válvula dardo y `FCV-102` válvula de aire) y sensor virtual `LIT-101` (`PV_Altura_Espuma` en mm).
+   * Parámetros oficiales (Tabla 2): $A_{celda} = 7.5\ \text{m}^2$, $H_{rebose} = 2.70\ \text{m}$, $K_V = 215.0\ \text{m}^3/\text{h}$, $\alpha = 0.028\ \text{m}/(\text{Nm}^3/\text{min})$, $h_{pulpa,0} = 2.28\ \text{m}$ (`1.50 – 2.68 m`), $Q_{in,0} = 150.0\ \text{m}^3/\text{h}$, $Q_{air,0} = 6.5\ \text{Nm}^3/\text{min}$, `LCV-101` inicial `52.0 %`.
+   * Integración por **Euler** (`dt = 0.5 s`) vía **`POST /step`** con perturbación sinusoidal + ruido gaussiano y override manual opcional desde el SCADA.
    * Comunicación exclusiva por **JSON/HTTP** (desplegable en **Render** con Docker).
 2. **Capa 2 (`capa2_nodered/`) — Middleware & SCADA (Node-RED):**
-   * Intercambia **JSON/HTTP** con Capa 1 y se conecta por **OPC UA (puerto 4840)** al PLC físico S7-1200 (Capa 3).
-   * Incluye **Dashboard SCADA** en tiempo real (`/dashboard/scada`) con gráficas de `PV vs SP (250 mm)`, `MV (%)`, caudales e inyección de perturbaciones `Q_in`.
+   * Ciclo cada **`0.5 s`** (Tabla 5): lee `MV_Valvula_Dardo` del PLC por **OPC UA (`ns=3`, puerto 4840)**, invoca `POST /step` en Capa 1 y escribe `PV_Altura_Espuma`, `Perturbacion_Qin` y `Flujo_Aire_Qair` en `DB_Flotacion_OK20`.
+   * Dashboard SCADA en `/dashboard/scada` con tendencias `PV vs SP (250 mm)`, `MV (%)`, caudales y control manual/automático de `Q_in` (`120 – 180 m³/h`).
 3. **Capa 3 (Hardware físico — Siemens TIA Portal + PLC S7-1200):**
-   * `Servidor OPC UA` (TCP/IP puerto `4840`) $\leftrightarrow$ `DB_Flotacion_OK20` $\leftrightarrow$ `OB30: PID_Compact (500 ms)`.
+   * `Servidor OPC UA :4840` $\leftrightarrow$ `DB_Flotacion_OK20` $\leftrightarrow$ `OB30: PID_Compact (500 ms)` (`K_p = 1.8`, `T_i = 25.0 s`, `T_d = 2.0 s`, `SP = 250.0 mm`).
 
 ---
 
-## 1. Ejecución en Laboratorio con el PLC Físico (Capa 1 + Capa 2 en Docker)
+## 1. Ejecución en Laboratorio con el PLC Físico (Docker)
 
-1. Copia `.env.example` a `.env` y coloca la IP real y los `NodeId` del S7-1200.
-2. Levanta ambos servicios:
+1. Copia `.env.example` a `.env` y coloca la IP real del S7-1200.
+2. Levanta Capa 1 + Capa 2:
    ```bash
    docker compose up --build
    ```
@@ -26,7 +26,7 @@ Arquitectura **Hardware-in-the-Loop (HIL)** en 3 capas para el control de altura
    * **Capa 2 (Editor Node-RED):** `http://localhost:1880`
    * **Capa 2 (Dashboard SCADA):** `http://localhost:1880/dashboard/scada`
 
-### Ejecutar pruebas unitarias de Capa 1 en Docker
+### Pruebas unitarias de Capa 1 en Docker
 ```bash
 docker compose run --rm capa1-gemelo pytest -v
 ```
@@ -35,12 +35,10 @@ docker compose run --rm capa1-gemelo pytest -v
 
 ## 2. Despliegue de Capa 1 en Render (Producción)
 
-1. Sube tus cambios a GitHub (`git push origin main`).
+1. Sube los cambios a GitHub (`git push origin main`).
 2. En tu proyecto `Architecture-HIL-Celda-OK20` de Render:
    * **+ Create new service** $\rightarrow$ **Web Service** $\rightarrow$ conecta `PART07-AUGUST/Arquitectura-HIL-Celda-OK20`.
-   * **Runtime:** `Docker`
-   * **Root Directory:** `capa1_gemelo`
-   * **Health Check Path:** `/health`
+   * **Runtime:** `Docker` | **Root Directory:** `capa1_gemelo` | **Health Check Path:** `/health`.
 3. En la PC del laboratorio, actualiza `TWIN_API_URL=https://<tu-servicio>.onrender.com` en `.env` y levanta solo Node-RED:
    ```bash
    docker compose up --build --no-deps capa2-nodered
