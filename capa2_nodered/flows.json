@@ -169,26 +169,127 @@
     "id": "inject_cycle_500ms",
     "type": "inject",
     "z": "tab_hil_ok20",
-    "name": "Paso 1: Inject 0.5 s",
+    "name": "Paso 1: Inject 0.5 s (solo modo local)",
     "props": [
       {
         "p": "payload"
       }
     ],
-    "repeat": "0.5",
+    "repeat": "",
     "crontab": "",
     "once": false,
     "onceDelay": "2",
     "topic": "",
     "payload": "",
     "payloadType": "date",
-    "x": 140,
+    "x": 160,
     "y": 170,
     "wires": [
       [
         "fn_prepare_opc_read"
       ]
     ]
+  },
+  {
+    "id": "http_in_plc_sync",
+    "type": "http in",
+    "z": "tab_hil_ok20",
+    "name": "POST /api/plc/sync (Edge Bridge PLC)",
+    "url": "/api/plc/sync",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 180,
+    "y": 460,
+    "wires": [
+      [
+        "fn_bridge_prepare_step",
+        "trigger_plc_watchdog"
+      ]
+    ]
+  },
+  {
+    "id": "fn_bridge_prepare_step",
+    "type": "function",
+    "z": "tab_hil_ok20",
+    "name": "Bridge -> POST /step (Capa 1)",
+    "func": "const body = msg.payload || {};\nconst mv = Number(body.mv_valvula);\nif (!Number.isFinite(mv)) {\n    msg.statusCode = 400;\n    msg.payload = { error: 'mv_valvula numerico requerido' };\n    return [null, msg];\n}\n\nconst dt = Number.isFinite(Number(body.dt)) ? Number(body.dt) : 0.5;\nmsg._plcEndpoint = typeof body.plc_endpoint === 'string' ? body.plc_endpoint : null;\n\nconst twinApiUrl = global.get('twinApiUrl');\nmsg.method = 'POST';\nmsg.url = `${twinApiUrl}/step`;\nmsg.headers = { 'Content-Type': 'application/json' };\nmsg.payload = {\n    dt: dt,\n    mv_valvula: mv\n};\nreturn [msg, null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 490,
+    "y": 460,
+    "wires": [
+      [
+        "http_bridge_step"
+      ],
+      [
+        "http_out_plc_sync"
+      ]
+    ]
+  },
+  {
+    "id": "http_bridge_step",
+    "type": "http request",
+    "z": "tab_hil_ok20",
+    "name": "POST /step (Capa 1 Render)",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": true,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 770,
+    "y": 440,
+    "wires": [
+      [
+        "fn_bridge_response"
+      ]
+    ]
+  },
+  {
+    "id": "fn_bridge_response",
+    "type": "function",
+    "z": "tab_hil_ok20",
+    "name": "Responder al PLC + Actualizar SCADA",
+    "func": "const data = msg.payload;\nif (!data || typeof data.h_espuma_mm !== 'number') {\n    msg.statusCode = 502;\n    msg.payload = { error: 'Respuesta invalida de Capa 1' };\n    return [msg, null];\n}\n\nconst spMm = global.get('setpointMm') || 250;\nconst endpoint = msg._plcEndpoint || global.get('plcOpcuaEndpoint') || 'opc.tcp://192.168.50.10:4840';\n\nconst scadaTelemetry = {\n    topic: 'telemetry',\n    payload: {\n        connected: true,\n        endpoint: endpoint,\n        sp_mm: spMm,\n        pv_mm: Number(data.h_espuma_mm),\n        mv_pct: Number(data.valvula_colas_pct),\n        q_in: Number(data.q_in),\n        q_out: Number(data.q_out),\n        q_air: Number(data.q_air),\n        h_pulpa: Number(data.h_pulpa),\n        t_sim: Number(data.t_sim)\n    }\n};\n\nmsg.statusCode = 200;\nmsg.payload = data;\nreturn [msg, scadaTelemetry];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1060,
+    "y": 440,
+    "wires": [
+      [
+        "http_out_plc_sync"
+      ],
+      [
+        "ui_template_scada"
+      ]
+    ]
+  },
+  {
+    "id": "http_out_plc_sync",
+    "type": "http response",
+    "z": "tab_hil_ok20",
+    "name": "Respuesta JSON al Edge Bridge",
+    "statusCode": "",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "x": 1350,
+    "y": 460,
+    "wires": []
   },
   {
     "id": "fn_prepare_opc_read",
