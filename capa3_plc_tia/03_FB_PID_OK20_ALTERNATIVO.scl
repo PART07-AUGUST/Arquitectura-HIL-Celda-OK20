@@ -1,0 +1,182 @@
+FUNCTION_BLOCK "FB_PID_OK20_ALTERNATIVO"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      Enable : Bool := FALSE;                  // Por defecto FALSE: solo activar como respaldo
+      PID_Compact_Activo : Bool := TRUE;       // Interlock: si TRUE, bloquea calculo alternativo
+      Reset : Bool := FALSE;                   // Reinicio bumpless hacia MV_Init
+      SP : Real := 250.0;                      // Setpoint de altura de espuma [mm]
+      PV : Real := 250.0;                      // Variable de proceso de altura de espuma [mm]
+      Kp : Real := 1.8;                        // Ganancia proporcional [%/mm]
+      Ti_sec : Real := 25.0;                   // Tiempo integral [s] (>0 habilita accion I)
+      Td_sec : Real := 2.0;                    // Tiempo derivativo [s] (>0 habilita accion D)
+      Ts_sec : Real := 0.5;                    // Tiempo de muestreo de OB30 [s] (500 ms)
+      Deriv_Filter_N : Real := 5.0;            // Coeficiente de filtro derivativo Tf = Td / N
+      MV_Min : Real := 0.0;                    // Limite inferior de valvula [%]
+      MV_Max : Real := 100.0;                  // Limite superior de valvula [%]
+      MV_Init : Real := 52.0;                  // Punto nominal de inicializacion bumpless [%]
+   END_VAR
+
+   VAR_OUTPUT
+      MV_Out : Real := 52.0;                   // Salida manipulada saturada [0.0 .. 100.0 %]
+      Error_Out : Real := 0.0;                 // Error e = SP - PV [mm]
+      P_Term : Real := 0.0;                    // Contribucion proporcional [%]
+      I_Term : Real := 52.0;                   // Contribucion integral acumulada [%]
+      D_Term : Real := 0.0;                    // Contribucion derivativa filtrada [%]
+      Sat_High : Bool := FALSE;                // TRUE si salida saturada en MV_Max
+      Sat_Low : Bool := FALSE;                 // TRUE si salida saturada en MV_Min
+      Activo : Bool := FALSE;                  // TRUE solo cuando este respaldo controla la MV
+      Error_Config : Bool := FALSE;            // TRUE si Ts <= 0, MV_Max <= MV_Min o PV/SP NaN
+   END_VAR
+
+   VAR
+      statInitialized : Bool := FALSE;
+      statIntegral : Real := 52.0;
+      statPrevPV : Real := 250.0;
+      statDerivFilt : Real := 0.0;
+   END_VAR
+
+   VAR_TEMP
+      tempInitClamped : Real;
+      tempError : Real;
+      tempP : Real;
+      tempDeltaI : Real;
+      tempTf : Real;
+      tempDenom : Real;
+      tempD : Real;
+      tempCandidate : Real;
+      tempRaw : Real;
+      tempOut : Real;
+      tempInputsValid : Bool;
+   END_VAR
+
+BEGIN
+   // =========================================================================
+   // FB_PID_OK20_ALTERNATIVO - Controlador PID discreto de RESPALDO en SCL
+   //
+   // ADVERTENCIA DE SEGURIDAD:
+   //   Usar UNICAMENTE si PID_Compact presenta incompatibilidad justificada.
+   //   NUNCA conectar simultaneamente PID_Compact y este bloque sobre
+   //   "DB_Flotacion_OK20".MV_Valvula_Dardo.
+   //
+   // VERIFICACION MATEMATICA DEL SENTIDO DE ACTUACION (Celda OK-20):
+   //   h_espuma = (H_rebose - h_pulpa - alpha * Q_air) * 1000
+   //   Abrir valvula (MV aumenta) -> Q_out aumenta -> h_pulpa baja -> PV sube.
+   //   Por tanto, ganancia de proceso d(PV)/d(MV) > 0:
+   //     - Si PV < SP => e = (SP - PV) > 0 => MV debe AUMENTAR sobre 52.0 %.
+   //     - Si PV > SP => e = (SP - PV) < 0 => MV debe DISMINUIR bajo 52.0 %.
+   // =========================================================================
+
+   // 1. Validacion de parametros basicos y rango numerico (detecta NaN e Inf)
+   #tempInputsValid := (#Ts_sec > 0.0)
+                       AND (#MV_Max > #MV_Min)
+                       AND (#PV >= -1.0E30) AND (#PV <= 1.0E30)
+                       AND (#SP >= -1.0E30) AND (#SP <= 1.0E30)
+                       AND (#Kp >= 0.0);
+   #Error_Config := NOT #tempInputsValid;
+
+   // Acotar punto inicial MV_Init dentro de [MV_Min, MV_Max]
+   IF #MV_Init > #MV_Max THEN
+      #tempInitClamped := #MV_Max;
+   ELSIF #MV_Init < #MV_Min THEN
+      #tempInitClamped := #MV_Min;
+   ELSE
+      #tempInitClamped := #MV_Init;
+   END_IF;
+
+   // 2. Interlock de exclusividad, deshabilitacion, reset o primera ejecucion (bumpless)
+   IF (NOT #Enable) OR #PID_Compact_Activo OR #Reset OR #Error_Config OR (NOT #statInitialized) THEN
+      #statIntegral := #tempInitClamped;
+      IF (#PV >= -1.0E30) AND (#PV <= 1.0E30) THEN
+         #statPrevPV := #PV;
+      ELSE
+         #statPrevPV := 250.0;
+      END_IF;
+      #statDerivFilt := 0.0;
+
+      #Error_Out := 0.0;
+      #P_Term := 0.0;
+      #I_Term := #statIntegral;
+      #D_Term := 0.0;
+      #MV_Out := #statIntegral;
+      #Sat_High := (#MV_Out >= #MV_Max);
+      #Sat_Low := (#MV_Out <= #MV_Min);
+
+      IF #Enable AND (NOT #PID_Compact_Activo) AND (NOT #Reset) AND (NOT #Error_Config) THEN
+         #statInitialized := TRUE;
+         #Activo := TRUE;
+      ELSE
+         #statInitialized := FALSE;
+         #Activo := FALSE;
+      END_IF;
+      RETURN;
+   END_IF;
+
+   #Activo := TRUE;
+
+   // 3. Calculo del error e(k) = SP - PV (accion directa sobre el error)
+   #tempError := #SP - #PV;
+   #Error_Out := #tempError;
+
+   // 4. Termino proporcional P(k) = Kp * e(k)
+   #tempP := #Kp * #tempError;
+   #P_Term := #tempP;
+
+   // 5. Termino derivativo filtrado sobre -PV (evita derivative kick ante cambios de SP)
+   //    D(k) = (Tf / (Tf + Ts)) * D(k-1) + (Kp * Td / (Tf + Ts)) * (-(PV(k) - PV(k-1)))
+   IF (#Td_sec > 0.0) AND (#Deriv_Filter_N > 0.0) THEN
+      #tempTf := #Td_sec / #Deriv_Filter_N;
+      #tempDenom := #tempTf + #Ts_sec;
+      #statDerivFilt := ((#tempTf / #tempDenom) * #statDerivFilt)
+                        + (((#Kp * #Td_sec) / #tempDenom) * (-(#PV - #statPrevPV)));
+   ELSE
+      #statDerivFilt := 0.0;
+   END_IF;
+   #tempD := #statDerivFilt;
+   #D_Term := #tempD;
+   #statPrevPV := #PV;
+
+   // 6. Incremento integral candidato dI = (Kp * Ts / Ti) * e(k)
+   IF #Ti_sec > 0.0 THEN
+      #tempDeltaI := ((#Kp * #Ts_sec) / #Ti_sec) * #tempError;
+   ELSE
+      #tempDeltaI := 0.0;
+   END_IF;
+
+   // 7. Evaluacion con Anti-Windup por integracion condicional (clamping)
+   #tempCandidate := #tempP + #statIntegral + #tempDeltaI + #tempD;
+   #Sat_High := FALSE;
+   #Sat_Low := FALSE;
+
+   IF (#tempCandidate > #MV_Max) AND (#tempError > 0.0) THEN
+      // Saturacion alta con error positivo: congelar integrador para evitar windup
+      #tempOut := #MV_Max;
+      #Sat_High := TRUE;
+   ELSIF (#tempCandidate < #MV_Min) AND (#tempError < 0.0) THEN
+      // Saturacion baja con error negativo: congelar integrador para evitar windup
+      #tempOut := #MV_Min;
+      #Sat_Low := TRUE;
+   ELSE
+      // Region lineal o error recuperando desde saturacion: integrar normalmente
+      #statIntegral := #statIntegral + #tempDeltaI;
+      IF #statIntegral > #MV_Max THEN
+         #statIntegral := #MV_Max;
+      ELSIF #statIntegral < #MV_Min THEN
+         #statIntegral := #MV_Min;
+      END_IF;
+
+      #tempRaw := #tempP + #statIntegral + #tempD;
+      IF #tempRaw >= #MV_Max THEN
+         #tempOut := #MV_Max;
+         #Sat_High := TRUE;
+      ELSIF #tempRaw <= #MV_Min THEN
+         #tempOut := #MV_Min;
+         #Sat_Low := TRUE;
+      ELSE
+         #tempOut := #tempRaw;
+      END_IF;
+   END_IF;
+
+   #I_Term := #statIntegral;
+   #MV_Out := #tempOut;
+END_FUNCTION_BLOCK

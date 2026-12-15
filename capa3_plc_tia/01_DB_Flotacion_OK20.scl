@@ -1,0 +1,31 @@
+DATA_BLOCK "DB_Flotacion_OK20"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR
+      // === Variables obligatorias del contrato HIL OK-20 (Tipo REAL) ===
+      PV_Altura_Espuma : Real := 250.0;        // Nivel de espuma LIT-101 [mm] (OPC UA: RD/WR)
+      SP_Altura_Espuma : Real := 250.0;        // Setpoint de nivel de espuma [mm] (OPC UA: RD)
+      MV_Valvula_Dardo : Real := 52.0;         // Apertura valvula dardo LCV-101 [%] (OPC UA: RD)
+      Perturbacion_Qin : Real := 150.0;        // Caudal alimentacion pulpa FIT-101 [m3/h] (OPC UA: RD/WR)
+      Flujo_Aire_Qair : Real := 6.5;           // Flujo inyeccion aire FIT-102 [Nm3/min] (OPC UA: RD/WR)
+
+      // === Variables auxiliares de control y diagnostico (uso interno / Watch Table) ===
+      PID_Habilitado : Bool := TRUE;           // Habilitacion logica del lazo automatico
+      PID_Reset : Bool := FALSE;               // Reinicio controlado de PID_Compact / respaldo
+      PID_Modo_Actual : Int := 3;              // Estado de PID_Compact (3 = Automatico, 4 = Manual)
+      PID_Error_Activo : Bool := FALSE;        // TRUE si el controlador reporta error
+      PID_Error_Codigo : DWord := DW#16#00000000; // ErrorBits reportados por PID_Compact
+      Diag_Error_SP_PV_mm : Real := 0.0;       // Error instantaneo e = SP - PV [mm]
+      Diag_PV_Fuera_Rango : Bool := FALSE;     // TRUE si PV no esta en [0.0, 500.0] mm o es NaN
+      Diag_Qin_Fuera_Rango : Bool := FALSE;    // TRUE si Qin no esta en [90.0, 210.0] m3/h
+      Diag_Qair_Fuera_Rango : Bool := FALSE;   // TRUE si Qair no esta en [0.0, 12.0] Nm3/min
+      Diag_MV_Saturada_Alta : Bool := FALSE;   // TRUE si MV >= 99.9 %
+      Diag_MV_Saturada_Baja : Bool := FALSE;   // TRUE si MV <= 0.1 %
+      Diag_Ciclos_OB30 : DInt := 0;            // Contador de ejecuciones de OB30 (500 ms -> +2/s)
+      Diag_Estado_OK : Bool := TRUE;           // TRUE si PV valido, MV en limites y PID sin error
+   END_VAR
+
+BEGIN
+
+END_DATA_BLOCK

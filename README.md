@@ -9,8 +9,9 @@ Arquitectura **Hardware-in-the-Loop (HIL)** en 3 capas alineada a la especificac
 2. **Capa 2 (`capa2_nodered/`) — Middleware & SCADA (Node-RED):**
    * Ciclo cada **`0.5 s`** (Tabla 5): lee `MV_Valvula_Dardo` del PLC por **OPC UA (`ns=3`, puerto 4840)**, invoca `POST /step` en Capa 1 y escribe `PV_Altura_Espuma`, `Perturbacion_Qin` y `Flujo_Aire_Qair` en `DB_Flotacion_OK20`.
    * Dashboard SCADA en `/dashboard/scada` con tendencias `PV vs SP (250 mm)`, `MV (%)`, caudales y control manual/automático de `Q_in` (`120 – 180 m³/h`).
-3. **Capa 3 (Hardware físico — Siemens TIA Portal + PLC S7-1200):**
-   * `Servidor OPC UA :4840` $\leftrightarrow$ `DB_Flotacion_OK20` $\leftrightarrow$ `OB30: PID_Compact (500 ms)` (`K_p = 1.8`, `T_i = 25.0 s`, `T_d = 2.0 s`, `SP = 250.0 mm`).
+3. **Capa 3 (`capa3_plc_tia/` — Hardware físico Siemens TIA Portal V17 + PLC S7-1200):**
+   * `Servidor OPC UA :4840` (`OK20_Interface`) $\leftrightarrow$ `DB_Flotacion_OK20` $\leftrightarrow$ `OB30: PID_Compact (500 ms)` (`K_p = 1.8`, `T_i = 25.0 s`, `T_d = 2.0 s`, `SP = 250.0 mm`).
+   * Fuentes SCL importables en ASCII puro, tabla contractual OPC UA, guía paso a paso (`capa3_plc_tia/README_TIA_V17.md`), script de validación `P01–P13` (`capa3_plc_tia/validar_plc_opcua.py`) e informe HIL-07 (`capa3_plc_tia/INFORME_HIL07_CAPA3.md`).
 
 ---
 

@@ -1,0 +1,74 @@
+FUNCTION_BLOCK "FB_Diagnostico_OK20"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      PV_Altura_Espuma : Real := 250.0;        // Nivel de espuma recibido por OPC UA [mm]
+      SP_Altura_Espuma : Real := 250.0;        // Setpoint de espuma [mm]
+      MV_Valvula_Dardo : Real := 52.0;         // Salida actual del controlador PID [%]
+      Perturbacion_Qin : Real := 150.0;        // Caudal de alimentacion [m3/h]
+      Flujo_Aire_Qair : Real := 6.5;           // Flujo de aire [Nm3/min]
+      PID_State : Int := 3;                    // Estado reportado por PID_Compact
+      PID_Error : Bool := FALSE;               // Salida Error de PID_Compact
+      PID_ErrorBits : DWord := DW#16#00000000; // Salida ErrorBits de PID_Compact
+      Reset_Contador : Bool := FALSE;          // Reinicia el contador de ciclos OB30
+   END_VAR
+
+   VAR_OUTPUT
+      Error_SP_PV_mm : Real := 0.0;            // Error e = SP - PV [mm]
+      PV_Fuera_Rango : Bool := FALSE;          // TRUE si PV fuera de [0.0, 500.0] mm o NaN
+      Qin_Fuera_Rango : Bool := FALSE;         // TRUE si Qin fuera de [90.0, 210.0] m3/h o NaN
+      Qair_Fuera_Rango : Bool := FALSE;        // TRUE si Qair fuera de [0.0, 12.0] Nm3/min o NaN
+      MV_Saturada_Alta : Bool := FALSE;        // TRUE si MV >= 99.9 %
+      MV_Saturada_Baja : Bool := FALSE;        // TRUE si MV <= 0.1 %
+      PID_Error_Activo : Bool := FALSE;        // TRUE si PID_Error o PID_ErrorBits <> 0
+      Ciclos_OB30 : DInt := 0;                 // Contador incremental de llamadas de OB30
+      Estado_OK : Bool := TRUE;                // Resumen general de salud de Capa 3
+   END_VAR
+
+   VAR
+      statCiclosOB30 : DInt := 0;
+   END_VAR
+
+   VAR_TEMP
+      tempMVValida : Bool;
+   END_VAR
+
+BEGIN
+   // =========================================================================
+   // FB_Diagnostico_OK20 - Supervision no intrusiva de la Capa 3 (OB30, 500 ms)
+   // Nota: Este bloque NUNCA modifica MV_Valvula_Dardo ni interfiere con el PID.
+   // =========================================================================
+
+   // 1. Contador de ciclos OB30 para verificar periodo de 500 ms (Prueba P12)
+   IF #Reset_Contador THEN
+      #statCiclosOB30 := DINT#0;
+   ELSIF #statCiclosOB30 < DINT#2147483640 THEN
+      #statCiclosOB30 := #statCiclosOB30 + DINT#1;
+   ELSE
+      #statCiclosOB30 := DINT#1;
+   END_IF;
+   #Ciclos_OB30 := #statCiclosOB30;
+
+   // 2. Verificacion de rangos fisicos (la negacion de rango tambien detecta NaN IEEE-754)
+   #PV_Fuera_Rango := NOT ((#PV_Altura_Espuma >= 0.0) AND (#PV_Altura_Espuma <= 500.0));
+   #Qin_Fuera_Rango := NOT ((#Perturbacion_Qin >= 90.0) AND (#Perturbacion_Qin <= 210.0));
+   #Qair_Fuera_Rango := NOT ((#Flujo_Aire_Qair >= 0.0) AND (#Flujo_Aire_Qair <= 12.0));
+   #tempMVValida := (#MV_Valvula_Dardo >= 0.0) AND (#MV_Valvula_Dardo <= 100.0);
+
+   // 3. Error instantaneo de seguimiento (e > 0 cuando PV < SP -> debe abrir valvula)
+   IF NOT #PV_Fuera_Rango THEN
+      #Error_SP_PV_mm := #SP_Altura_Espuma - #PV_Altura_Espuma;
+   ELSE
+      #Error_SP_PV_mm := 0.0;
+   END_IF;
+
+   // 4. Indicadores de saturacion de salida (Prueba P11)
+   #MV_Saturada_Alta := #tempMVValida AND (#MV_Valvula_Dardo >= 99.9);
+   #MV_Saturada_Baja := #tempMVValida AND (#MV_Valvula_Dardo <= 0.1);
+
+   // 5. Diagnostico consolidado del controlador PID (Prueba P13)
+   #PID_Error_Activo := #PID_Error OR (#PID_ErrorBits <> DW#16#00000000);
+
+   // 6. Estado general saludable de Capa 3
+   #Estado_OK := (NOT #PV_Fuera_Rango) AND #tempMVValida AND (NOT #PID_Error_Activo) AND (#PID_State = 3);
+END_FUNCTION_BLOCK

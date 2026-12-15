@@ -1,0 +1,19 @@
+Variable,Bloque_DB,Tipo_PLC,Tipo_OPCUA,Valor_Inicial,Unidad,Rango_Operacion,Exponer_en_OK20_Interface,Permiso_OPCUA_OK20_Interface,Accessible_HMI_OPCUA,Writable_HMI_OPCUA,Rol_HIL,NodeId_Real_Descubierto,Estado_Validacion
+PV_Altura_Espuma,DB_Flotacion_OK20,Real,Float,250.0,mm,0.0 - 500.0,SI,RD/WR,TRUE,TRUE,Edge Bridge escribe PV desde Capa 1 -> PID Input,PENDIENTE_EXPLORACION_PLC,PENDIENTE
+SP_Altura_Espuma,DB_Flotacion_OK20,Real,Float,250.0,mm,0.0 - 500.0,SI,RD,TRUE,FALSE,Setpoint de espuma en PLC -> PID Setpoint (solo lectura externa),PENDIENTE_EXPLORACION_PLC,PENDIENTE
+MV_Valvula_Dardo,DB_Flotacion_OK20,Real,Float,52.0,%,0.0 - 100.0,SI,RD,TRUE,FALSE,PID Output -> Edge Bridge lee MV hacia Capa 2/Capa 1,PENDIENTE_EXPLORACION_PLC,PENDIENTE
+Perturbacion_Qin,DB_Flotacion_OK20,Real,Float,150.0,m3/h,90.0 - 210.0,SI,RD/WR,TRUE,TRUE,Edge Bridge escribe caudal Q_in para diagnostico/Watch Table,PENDIENTE_EXPLORACION_PLC,PENDIENTE
+Flujo_Aire_Qair,DB_Flotacion_OK20,Real,Float,6.5,Nm3/min,0.0 - 12.0,SI,RD/WR,TRUE,TRUE,Edge Bridge escribe flujo Q_air para diagnostico/Watch Table,PENDIENTE_EXPLORACION_PLC,PENDIENTE
+PID_Habilitado,DB_Flotacion_OK20,Bool,Boolean,TRUE,flag,FALSE/TRUE,OPCIONAL,RD,TRUE,FALSE,Auxiliar: habilitacion logica del control automatico,NO_APLICA_CONTRATO,PENDIENTE
+PID_Reset,DB_Flotacion_OK20,Bool,Boolean,FALSE,flag,FALSE/TRUE,OPCIONAL,RD,TRUE,FALSE,Auxiliar: pulso de reinicio del controlador,NO_APLICA_CONTRATO,PENDIENTE
+PID_Modo_Actual,DB_Flotacion_OK20,Int,Int16,3,codigo,0 - 4,OPCIONAL,RD,TRUE,FALSE,Auxiliar: estado PID_Compact (3=Automatico 4=Manual),NO_APLICA_CONTRATO,PENDIENTE
+PID_Error_Activo,DB_Flotacion_OK20,Bool,Boolean,FALSE,flag,FALSE/TRUE,OPCIONAL,RD,TRUE,FALSE,Auxiliar: indicador de falla del controlador (P13),NO_APLICA_CONTRATO,PENDIENTE
+PID_Error_Codigo,DB_Flotacion_OK20,DWord,UInt32,16#00000000,hex,0 - FFFFFFFF,OPCIONAL,RD,TRUE,FALSE,Auxiliar: ErrorBits de PID_Compact (P13),NO_APLICA_CONTRATO,PENDIENTE
+Diag_Error_SP_PV_mm,DB_Flotacion_OK20,Real,Float,0.0,mm,-500.0 - 500.0,OPCIONAL,RD,TRUE,FALSE,Auxiliar: error e = SP - PV para Watch Table (P08-P10),NO_APLICA_CONTRATO,PENDIENTE
+Diag_PV_Fuera_Rango,DB_Flotacion_OK20,Bool,Boolean,FALSE,flag,FALSE/TRUE,OPCIONAL,RD,TRUE,FALSE,Auxiliar: alarma de PV fuera de 0-500 mm o NaN,NO_APLICA_CONTRATO,PENDIENTE
+Diag_Qin_Fuera_Rango,DB_Flotacion_OK20,Bool,Boolean,FALSE,flag,FALSE/TRUE,OPCIONAL,RD,TRUE,FALSE,Auxiliar: alarma de Qin fuera de 90-210 m3/h,NO_APLICA_CONTRATO,PENDIENTE
+Diag_Qair_Fuera_Rango,DB_Flotacion_OK20,Bool,Boolean,FALSE,flag,FALSE/TRUE,OPCIONAL,RD,TRUE,FALSE,Auxiliar: alarma de Qair fuera de 0-12 Nm3/min,NO_APLICA_CONTRATO,PENDIENTE
+Diag_MV_Saturada_Alta,DB_Flotacion_OK20,Bool,Boolean,FALSE,flag,FALSE/TRUE,OPCIONAL,RD,TRUE,FALSE,Auxiliar: indicador MV >= 99.9 % (P11),NO_APLICA_CONTRATO,PENDIENTE
+Diag_MV_Saturada_Baja,DB_Flotacion_OK20,Bool,Boolean,FALSE,flag,FALSE/TRUE,OPCIONAL,RD,TRUE,FALSE,Auxiliar: indicador MV <= 0.1 % (P11),NO_APLICA_CONTRATO,PENDIENTE
+Diag_Ciclos_OB30,DB_Flotacion_OK20,DInt,Int32,0,ciclos,0 - 2147483640,OPCIONAL,RD,TRUE,FALSE,Auxiliar: contador OB30 para confirmar 500 ms (P12),NO_APLICA_CONTRATO,PENDIENTE
+Diag_Estado_OK,DB_Flotacion_OK20,Bool,Boolean,TRUE,flag,FALSE/TRUE,OPCIONAL,RD,TRUE,FALSE,Auxiliar: salud global de Capa 3,NO_APLICA_CONTRATO,PENDIENTE
