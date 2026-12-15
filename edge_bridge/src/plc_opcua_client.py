@@ -41,8 +41,15 @@ class PlcOpcUaClient:
         qin_node = self._client.get_node(self._config.node_id_qin)
         qair_node = self._client.get_node(self._config.node_id_qair)
 
-        await pv_node.write_value(ua.Variant(float(pv_altura_espuma_mm), ua.VariantType.Float))
-        await qin_node.write_value(ua.Variant(float(perturbacion_qin_m3_h), ua.VariantType.Float))
-        await qair_node.write_value(
-            ua.Variant(float(flujo_aire_qair_nm3_min), ua.VariantType.Float)
+        await pv_node.write_attribute(
+            ua.AttributeIds.Value,
+            ua.DataValue(ua.Variant(float(pv_altura_espuma_mm), ua.VariantType.Float)),
+        )
+        await qin_node.write_attribute(
+            ua.AttributeIds.Value,
+            ua.DataValue(ua.Variant(float(perturbacion_qin_m3_h), ua.VariantType.Float)),
+        )
+        await qair_node.write_attribute(
+            ua.AttributeIds.Value,
+            ua.DataValue(ua.Variant(float(flujo_aire_qair_nm3_min), ua.VariantType.Float)),
         )
