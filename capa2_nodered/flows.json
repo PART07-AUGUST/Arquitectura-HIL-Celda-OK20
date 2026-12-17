@@ -2,193 +2,9 @@
   {
     "id": "tab_hil_ok20",
     "type": "tab",
-    "label": "HIL OK-20 (Tabla 5 — Fuente de la Verdad)",
+    "label": "HIL OK-20 — Middleware Puro (Sin UI mezclada)",
     "disabled": false,
-    "info": "Orquestacion secuencial estricta de la Tabla 5 cada 0.5 s con vista SCADA personalizada para la celda Outokumpu OK-20."
-  },
-  {
-    "id": "ui_base_ok20",
-    "type": "ui-base",
-    "name": "SCADA Celda OK-20",
-    "path": "/dashboard",
-    "includeClientData": true,
-    "acceptsClientConfig": [
-      "ui-notification",
-      "ui-control"
-    ],
-    "showPathInSidebar": false,
-    "showPageTitle": false,
-    "navigationStyle": "none",
-    "titleBarStyle": "hidden"
-  },
-  {
-    "id": "ui_theme_ok20",
-    "type": "ui-theme",
-    "name": "Tema Industrial OK-20",
-    "colors": {
-      "surface": "#FFFFFF",
-      "primary": "#00288E",
-      "bgPage": "#F4F2FC",
-      "groupBg": "#F4F2FC",
-      "groupOutline": "#F4F2FC"
-    },
-    "sizes": {
-      "density": "compact",
-      "pagePadding": "0px",
-      "groupGap": "0px",
-      "groupBorderRadius": "0px",
-      "widgetGap": "0px"
-    }
-  },
-  {
-    "id": "ui_page_scada",
-    "type": "ui-page",
-    "name": "SCADA Celda Outokumpu OK-20 (HIL)",
-    "ui": "ui_base_ok20",
-    "path": "/scada",
-    "icon": "home",
-    "layout": "grid",
-    "theme": "ui_theme_ok20",
-    "breakpoints": [
-      {
-        "name": "Default",
-        "px": "0",
-        "cols": "12"
-      },
-      {
-        "name": "Tablet",
-        "px": "576",
-        "cols": "12"
-      },
-      {
-        "name": "Desktop",
-        "px": "1024",
-        "cols": "12"
-      }
-    ],
-    "order": 1,
-    "className": "ok20-fullpage",
-    "visible": true,
-    "disabled": false
-  },
-  {
-    "id": "ui_group_scada_root",
-    "type": "ui-group",
-    "name": "SCADA OK-20",
-    "page": "ui_page_scada",
-    "width": "12",
-    "height": "0",
-    "order": 1,
-    "showTitle": false,
-    "className": "ok20-root-group",
-    "visible": true,
-    "disabled": false
-  },
-  {
-    "id": "opcua_endpoint_plc",
-    "type": "OpcUa-Endpoint",
-    "endpoint": "${PLC_OPCUA_ENDPOINT}",
-    "secpol": "None",
-    "secmode": "None",
-    "none": true,
-    "login": false,
-    "usercert": false,
-    "usercertificate": "",
-    "userprivatekey": ""
-  },
-  {
-    "id": "ui_template_head",
-    "type": "ui-template",
-    "z": "tab_hil_ok20",
-    "group": "",
-    "page": "ui_page_scada",
-    "ui": "",
-    "name": "Fuentes y Reset Pagina",
-    "order": 0,
-    "width": 0,
-    "height": 0,
-    "head": "",
-    "format": "<link href=\"https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Red+Hat+Text:wght@500;600;700&family=Spline+Sans+Mono:wght@500;600&display=swap\" rel=\"stylesheet\">\n<style>\n  .ok20-root-group, .ok20-root-group .v-card, .ok20-root-group .nrdb-ui-group, .ok20-root-group .nrdb-ui-widget, .ok20-root-group .nrdb-ui-template {\n    background: #F4F2FC !important;\n    border: none !important;\n    box-shadow: none !important;\n    padding: 0 !important;\n    margin: 0 !important;\n    height: auto !important;\n    max-height: none !important;\n    overflow: visible !important;\n  }\n  .nrdb-layout--grid {\n    padding: 0 !important;\n    gap: 0 !important;\n  }\n</style>",
-    "storeOutMessages": false,
-    "passthru": false,
-    "resendOnRefresh": true,
-    "templateScope": "page:style",
-    "className": "",
-    "x": 160,
-    "y": 40,
-    "wires": [
-      []
-    ]
-  },
-  {
-    "id": "inject_init_status",
-    "type": "inject",
-    "z": "tab_hil_ok20",
-    "name": "Estado inicial (Esperando PLC)",
-    "props": [
-      {
-        "p": "payload"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": true,
-    "onceDelay": "1",
-    "topic": "init",
-    "payload": "",
-    "payloadType": "date",
-    "x": 190,
-    "y": 95,
-    "wires": [
-      [
-        "fn_init_ui"
-      ]
-    ]
-  },
-  {
-    "id": "fn_init_ui",
-    "type": "function",
-    "z": "tab_hil_ok20",
-    "name": "Config inicial UI",
-    "func": "return {\n    topic: 'status',\n    payload: {\n        connected: false,\n        endpoint: global.get('plcOpcuaEndpoint') || 'opc.tcp://192.168.50.10:4840',\n        sp_mm: global.get('setpointMm') || 250\n    }\n};",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 450,
-    "y": 95,
-    "wires": [
-      [
-        "ui_template_scada"
-      ]
-    ]
-  },
-  {
-    "id": "inject_cycle_500ms",
-    "type": "inject",
-    "z": "tab_hil_ok20",
-    "name": "Paso 1: Inject 0.5 s (solo modo local)",
-    "props": [
-      {
-        "p": "payload"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": false,
-    "onceDelay": "2",
-    "topic": "",
-    "payload": "",
-    "payloadType": "date",
-    "x": 160,
-    "y": 170,
-    "wires": [
-      [
-        "fn_prepare_opc_read"
-      ]
-    ]
+    "info": "Logica pura de orquestacion HIL: sincronizacion Edge Bridge (/api/plc/sync), API de estado y escenarios para el SCADA desacoplado (/data/public/scada)."
   },
   {
     "id": "http_in_plc_sync",
@@ -200,11 +16,10 @@
     "upload": false,
     "swaggerDoc": "",
     "x": 180,
-    "y": 460,
+    "y": 100,
     "wires": [
       [
-        "fn_bridge_prepare_step",
-        "trigger_plc_watchdog"
+        "fn_bridge_prepare_step"
       ]
     ]
   },
@@ -212,16 +27,16 @@
     "id": "fn_bridge_prepare_step",
     "type": "function",
     "z": "tab_hil_ok20",
-    "name": "Bridge -> POST /step (Capa 1)",
-    "func": "const body = msg.payload || {};\nconst mv = Number(body.mv_valvula);\nif (!Number.isFinite(mv)) {\n    msg.statusCode = 400;\n    msg.payload = { error: 'mv_valvula numerico requerido' };\n    return [null, msg];\n}\n\nconst dt = Number.isFinite(Number(body.dt)) ? Number(body.dt) : 0.5;\nmsg._plcEndpoint = typeof body.plc_endpoint === 'string' ? body.plc_endpoint : null;\n\nconst twinApiUrl = global.get('twinApiUrl');\nmsg.method = 'POST';\nmsg.url = `${twinApiUrl}/step`;\nmsg.headers = { 'Content-Type': 'application/json' };\nmsg.payload = {\n    dt: dt,\n    mv_valvula: mv\n};\nreturn [msg, null];",
+    "name": "Validar MV -> POST /step (Capa 1)",
+    "func": "const body = msg.payload || {};\nconst mv = Number(body.mv_valvula);\nif (!Number.isFinite(mv)) {\n    msg.statusCode = 400;\n    msg.payload = { error: 'mv_valvula numerico requerido' };\n    return [null, msg];\n}\n\nconst dt = Number.isFinite(Number(body.dt)) ? Number(body.dt) : 0.5;\nmsg._plcEndpoint = typeof body.plc_endpoint === 'string' ? body.plc_endpoint : null;\n\nconst twinApiUrl = (global.get('twinApiUrl') || 'http://capa1-gemelo:8000').replace(/\\/+$/, '');\nmsg.method = 'POST';\nmsg.url = `${twinApiUrl}/step`;\nmsg.headers = { 'Content-Type': 'application/json' };\nmsg.payload = { dt: dt, mv_valvula: mv };\nreturn [msg, null];",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 490,
-    "y": 460,
+    "x": 470,
+    "y": 100,
     "wires": [
       [
         "http_bridge_step"
@@ -235,7 +50,7 @@
     "id": "http_bridge_step",
     "type": "http request",
     "z": "tab_hil_ok20",
-    "name": "POST /step (Capa 1 Render)",
+    "name": "HTTP POST /step (Capa 1)",
     "method": "use",
     "ret": "obj",
     "paytoqs": "ignore",
@@ -247,34 +62,31 @@
     "authType": "",
     "senderr": false,
     "headers": [],
-    "x": 770,
-    "y": 440,
+    "x": 760,
+    "y": 80,
     "wires": [
       [
-        "fn_bridge_response"
+        "fn_bridge_store_and_reply"
       ]
     ]
   },
   {
-    "id": "fn_bridge_response",
+    "id": "fn_bridge_store_and_reply",
     "type": "function",
     "z": "tab_hil_ok20",
-    "name": "Responder al PLC + Actualizar SCADA",
-    "func": "const data = msg.payload;\nif (!data || typeof data.h_espuma_mm !== 'number') {\n    msg.statusCode = 502;\n    msg.payload = { error: 'Respuesta invalida de Capa 1' };\n    return [msg, null];\n}\n\nconst spMm = global.get('setpointMm') || 250;\nconst endpoint = msg._plcEndpoint || global.get('plcOpcuaEndpoint') || 'opc.tcp://192.168.50.10:4840';\n\nconst scadaTelemetry = {\n    topic: 'telemetry',\n    payload: {\n        connected: true,\n        endpoint: endpoint,\n        sp_mm: spMm,\n        pv_mm: Number(data.h_espuma_mm),\n        mv_pct: Number(data.valvula_colas_pct),\n        q_in: Number(data.q_in),\n        q_out: Number(data.q_out),\n        q_air: Number(data.q_air),\n        h_pulpa: Number(data.h_pulpa),\n        t_sim: Number(data.t_sim)\n    }\n};\n\nmsg.statusCode = 200;\nmsg.payload = data;\nreturn [msg, scadaTelemetry];",
-    "outputs": 2,
+    "name": "Guardar Telemetria + Responder PLC",
+    "func": "const data = msg.payload;\nif (!data || typeof data.h_espuma_mm !== 'number') {\n    msg.statusCode = 502;\n    msg.payload = { error: 'Respuesta invalida de Capa 1' };\n    return msg;\n}\n\nconst endpoint = msg._plcEndpoint || global.get('plcOpcuaEndpoint') || 'opc.tcp://192.168.0.1:4840';\nflow.set('latestTelemetry', {\n    updated_at_ms: Date.now(),\n    endpoint: endpoint,\n    sp_mm: global.get('setpointMm') || 250,\n    pv_mm: Number(data.h_espuma_mm),\n    mv_pct: Number(data.valvula_colas_pct),\n    q_in: Number(data.q_in),\n    q_out: Number(data.q_out),\n    q_concentrado: Number(data.q_concentrado),\n    q_air: Number(data.q_air),\n    h_pulpa: Number(data.h_pulpa),\n    t_sim: Number(data.t_sim),\n    active_scenario: data.active_scenario || 'normal'\n});\n\nmsg.statusCode = 200;\nmsg.payload = data;\nreturn msg;",
+    "outputs": 1,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
     "x": 1060,
-    "y": 440,
+    "y": 80,
     "wires": [
       [
         "http_out_plc_sync"
-      ],
-      [
-        "ui_template_scada"
       ]
     ]
   },
@@ -282,120 +94,131 @@
     "id": "http_out_plc_sync",
     "type": "http response",
     "z": "tab_hil_ok20",
-    "name": "Respuesta JSON al Edge Bridge",
+    "name": "Respuesta JSON Edge Bridge",
     "statusCode": "",
     "headers": {
       "Content-Type": "application/json"
     },
     "x": 1350,
-    "y": 460,
+    "y": 100,
     "wires": []
   },
   {
-    "id": "fn_prepare_opc_read",
+    "id": "http_in_scada_state",
+    "type": "http in",
+    "z": "tab_hil_ok20",
+    "name": "GET /api/scada/state",
+    "url": "/api/scada/state",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 150,
+    "y": 210,
+    "wires": [
+      [
+        "fn_scada_state"
+      ]
+    ]
+  },
+  {
+    "id": "fn_scada_state",
     "type": "function",
     "z": "tab_hil_ok20",
-    "name": "Paso 2a: Solicitar MV_Valvula_Dardo",
-    "func": "msg.topic = global.get('nodeIdMv');\nreturn msg;",
+    "name": "Entregar Ultima Telemetria al SCADA",
+    "func": "const latest = flow.get('latestTelemetry');\nconst now = Date.now();\nconst connected = Boolean(latest && (now - latest.updated_at_ms) < 3500);\n\nmsg.statusCode = 200;\nmsg.payload = {\n    connected: connected,\n    endpoint: (latest && latest.endpoint) || global.get('plcOpcuaEndpoint') || 'opc.tcp://192.168.0.1:4840',\n    sp_mm: (latest && latest.sp_mm) || global.get('setpointMm') || 250,\n    telemetry: latest || null\n};\nreturn msg;",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 400,
-    "y": 170,
+    "x": 450,
+    "y": 210,
     "wires": [
       [
-        "opcua_client_read"
+        "http_out_scada"
       ]
     ]
   },
   {
-    "id": "opcua_client_read",
-    "type": "OpcUa-Client",
+    "id": "http_in_scada_scenario",
+    "type": "http in",
     "z": "tab_hil_ok20",
-    "d": true,
-    "endpoint": "opcua_endpoint_plc",
-    "action": "read",
-    "deadbandtype": "a",
-    "deadbandvalue": 1,
-    "time": 10,
-    "timeUnit": "s",
-    "certificate": "n",
-    "localfile": "",
-    "localkeyfile": "",
-    "securitymode": "None",
-    "securitypolicy": "None",
-    "useTransport": false,
-    "maxChunkCount": 1,
-    "maxMessageSize": 8192,
-    "receiveBufferSize": 8192,
-    "sendBufferSize": 8192,
-    "setstatusandtime": false,
-    "keepsessionalive": true,
-    "name": "Paso 2b: OPC UA Leer MV (PLC)",
-    "x": 700,
-    "y": 170,
+    "name": "POST /api/scada/scenario",
+    "url": "/api/scada/scenario",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 160,
+    "y": 300,
     "wires": [
       [
-        "fn_prepare_step_post",
-        "trigger_plc_watchdog"
-      ],
-      [],
-      []
-    ]
-  },
-  {
-    "id": "trigger_plc_watchdog",
-    "type": "trigger",
-    "z": "tab_hil_ok20",
-    "name": "Watchdog PLC (3 s)",
-    "op1": "{\"connected\":true}",
-    "op2": "{\"connected\":false}",
-    "op1type": "json",
-    "op2type": "json",
-    "duration": "3",
-    "extend": true,
-    "overrideDelay": false,
-    "units": "s",
-    "reset": "",
-    "bytopic": "all",
-    "topic": "status",
-    "outputs": 1,
-    "x": 1000,
-    "y": 95,
-    "wires": [
-      [
-        "ui_template_scada"
+        "fn_forward_scenario"
       ]
     ]
   },
   {
-    "id": "fn_prepare_step_post",
+    "id": "fn_forward_scenario",
     "type": "function",
     "z": "tab_hil_ok20",
-    "name": "Paso 3: Preparar POST /step (solo MV real)",
-    "func": "const mv = Number(msg.payload);\nif (!Number.isFinite(mv)) {\n    return null;\n}\n\nconst twinApiUrl = global.get('twinApiUrl');\nreturn {\n    method: 'POST',\n    url: `${twinApiUrl}/step`,\n    headers: { 'Content-Type': 'application/json' },\n    payload: {\n        dt: 0.5,\n        mv_valvula: mv\n    }\n};",
+    "name": "Reenviar Escenario a Capa 1",
+    "func": "const twinApiUrl = (global.get('twinApiUrl') || 'http://capa1-gemelo:8000').replace(/\\/+$/, '');\nconst body = msg.payload || {};\nmsg.method = 'POST';\nmsg.url = `${twinApiUrl}/api/v1/scenario`;\nmsg.headers = { 'Content-Type': 'application/json' };\nmsg.payload = { scenario: body.scenario || 'normal' };\nreturn msg;",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 1030,
-    "y": 170,
+    "x": 440,
+    "y": 300,
     "wires": [
       [
-        "http_twin_step"
+        "http_twin_control"
       ]
     ]
   },
   {
-    "id": "http_twin_step",
+    "id": "http_in_scada_reset",
+    "type": "http in",
+    "z": "tab_hil_ok20",
+    "name": "POST /api/scada/reset",
+    "url": "/api/scada/reset",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 150,
+    "y": 370,
+    "wires": [
+      [
+        "fn_forward_reset"
+      ]
+    ]
+  },
+  {
+    "id": "fn_forward_reset",
+    "type": "function",
+    "z": "tab_hil_ok20",
+    "name": "Reenviar Reset a Capa 1",
+    "func": "const twinApiUrl = (global.get('twinApiUrl') || 'http://capa1-gemelo:8000').replace(/\\/+$/, '');\nmsg.method = 'POST';\nmsg.url = `${twinApiUrl}/api/v1/reset`;\nmsg.headers = { 'Content-Type': 'application/json' };\nmsg.payload = {};\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 430,
+    "y": 370,
+    "wires": [
+      [
+        "http_twin_control"
+      ]
+    ]
+  },
+  {
+    "id": "http_twin_control",
     "type": "http request",
     "z": "tab_hil_ok20",
-    "name": "Paso 4: POST /step (Capa 1)",
+    "name": "HTTP Control Capa 1",
     "method": "use",
     "ret": "obj",
     "paytoqs": "ignore",
@@ -407,123 +230,90 @@
     "authType": "",
     "senderr": false,
     "headers": [],
-    "x": 380,
-    "y": 280,
+    "x": 720,
+    "y": 335,
     "wires": [
       [
-        "fn_process_step_response"
+        "http_out_scada"
       ]
     ]
   },
   {
-    "id": "fn_process_step_response",
+    "id": "http_out_scada",
+    "type": "http response",
+    "z": "tab_hil_ok20",
+    "name": "Respuesta JSON SCADA",
+    "statusCode": "",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "x": 1000,
+    "y": 270,
+    "wires": []
+  },
+  {
+    "id": "http_in_redirect_old",
+    "type": "http in",
+    "z": "tab_hil_ok20",
+    "name": "GET /dashboard/scada -> /scada/",
+    "url": "/dashboard/scada",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 180,
+    "y": 470,
+    "wires": [
+      [
+        "fn_redirect_scada"
+      ]
+    ]
+  },
+  {
+    "id": "http_in_redirect_dash",
+    "type": "http in",
+    "z": "tab_hil_ok20",
+    "name": "GET /dashboard -> /scada/",
+    "url": "/dashboard",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 170,
+    "y": 530,
+    "wires": [
+      [
+        "fn_redirect_scada"
+      ]
+    ]
+  },
+  {
+    "id": "fn_redirect_scada",
     "type": "function",
     "z": "tab_hil_ok20",
-    "name": "Paso 5: OPC UA (PV, Q_in, Q_air) + SCADA",
-    "func": "const data = msg.payload;\nif (!data || typeof data.h_espuma_mm !== 'number') {\n    return [null, null];\n}\n\nconst nodeIdPv = global.get('nodeIdPv');\nconst nodeIdQin = global.get('nodeIdQin');\nconst nodeIdQair = global.get('nodeIdQair');\nconst spMm = global.get('setpointMm') || 250;\nconst endpoint = global.get('plcOpcuaEndpoint') || 'opc.tcp://192.168.50.10:4840';\n\nconst opcWrites = [\n    { topic: `${nodeIdPv};datatype=Float`, payload: Number(data.h_espuma_mm) },\n    { topic: `${nodeIdQin};datatype=Float`, payload: Number(data.q_in) },\n    { topic: `${nodeIdQair};datatype=Float`, payload: Number(data.q_air) }\n];\n\nconst scadaTelemetry = {\n    topic: 'telemetry',\n    payload: {\n        connected: true,\n        endpoint: endpoint,\n        sp_mm: spMm,\n        pv_mm: Number(data.h_espuma_mm),\n        mv_pct: Number(data.valvula_colas_pct),\n        q_in: Number(data.q_in),\n        q_out: Number(data.q_out),\n        q_air: Number(data.q_air),\n        h_pulpa: Number(data.h_pulpa),\n        t_sim: Number(data.t_sim)\n    }\n};\n\nreturn [opcWrites, scadaTelemetry];",
-    "outputs": 2,
+    "name": "Redirigir a /scada/",
+    "func": "msg.statusCode = 302;\nmsg.headers = { Location: '/scada/' };\nmsg.payload = '';\nreturn msg;",
+    "outputs": 1,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 720,
-    "y": 280,
+    "x": 450,
+    "y": 500,
     "wires": [
       [
-        "opcua_client_write"
-      ],
-      [
-        "ui_template_scada"
+        "http_out_redirect"
       ]
     ]
   },
   {
-    "id": "opcua_client_write",
-    "type": "OpcUa-Client",
+    "id": "http_out_redirect",
+    "type": "http response",
     "z": "tab_hil_ok20",
-    "d": true,
-    "endpoint": "opcua_endpoint_plc",
-    "action": "write",
-    "deadbandtype": "a",
-    "deadbandvalue": 1,
-    "time": 10,
-    "timeUnit": "s",
-    "certificate": "n",
-    "localfile": "",
-    "localkeyfile": "",
-    "securitymode": "None",
-    "securitypolicy": "None",
-    "useTransport": false,
-    "maxChunkCount": 1,
-    "maxMessageSize": 8192,
-    "receiveBufferSize": 8192,
-    "sendBufferSize": 8192,
-    "setstatusandtime": false,
-    "keepsessionalive": true,
-    "name": "Paso 6: OPC UA Escribir PV, Q_in y Q_air",
-    "x": 1140,
-    "y": 240,
-    "wires": [
-      [],
-      [],
-      []
-    ]
-  },
-  {
-    "id": "ui_template_scada",
-    "type": "ui-template",
-    "z": "tab_hil_ok20",
-    "group": "ui_group_scada_root",
-    "page": "",
-    "ui": "",
-    "name": "Vista SCADA OK-20 (Mockup Oficial)",
-    "order": 1,
-    "width": "12",
-    "height": "0",
-    "head": "",
-    "format": "<template>\n  <div class=\"scada-shell\">\n    <header class=\"scada-header\">\n      <div class=\"header-inner\">\n        <div class=\"header-left\">\n          <div class=\"brand-mark\" aria-hidden=\"true\">OK-20</div>\n          <div>\n            <h1 class=\"header-title\">SCADA Celda Outokumpu OK-20 (HIL)</h1>\n            <p class=\"header-sub\">Control de Nivel de Espuma · Lazo PID (OB30)</p>\n          </div>\n        </div>\n        <div class=\"header-right\">\n          <span class=\"pill-sp\">\n            <span class=\"dot-primary\"></span>\n            <span class=\"mono-sm\">SP: {{ spMm }} mm</span>\n          </span>\n          <span class=\"pill-conn\" :class=\"connected ? 'pill-on' : 'pill-off'\">\n            <span class=\"conn-dot\" :class=\"connected ? 'dot-on' : 'dot-off'\"></span>\n            <span class=\"label-sm\">{{ connected ? 'PLC CONECTADO' : 'ESPERANDO PLC' }}</span>\n          </span>\n        </div>\n      </div>\n    </header>\n\n    <main class=\"scada-main\">\n      <!-- Seccion 1: Estado del Enlace HIL -->\n      <section class=\"scada-section\">\n        <div class=\"sec-head\">\n          <h2 class=\"sec-title\">Estado del Enlace HIL — PLC S7-1200 (OPC UA :4840)</h2>\n          <span class=\"mono-sm muted\">{{ endpoint }}</span>\n        </div>\n        <div class=\"grid-status\">\n          <article class=\"card span-2\">\n            <div class=\"card-top\">\n              <span class=\"label-sm upper muted\">Estado PLC S7-1200</span>\n              <span class=\"badge\" :class=\"connected ? 'badge-ok' : 'badge-err'\">\n                {{ connected ? 'CONECTADO' : 'DESCONECTADO' }}\n              </span>\n            </div>\n            <p class=\"status-detail\">\n              {{ connected ? 'Enlace activo · PLC S7-1200 (OPC UA :4840)' : 'Esperando PLC S7-1200 (OPC UA :4840)' }}\n            </p>\n          </article>\n\n          <article class=\"card\">\n            <div class=\"card-top\">\n              <span class=\"label-sm upper muted\">Error (SP - PV)</span>\n              <span class=\"mono-sm muted\">SP {{ spMm }}</span>\n            </div>\n            <div class=\"metric-row\">\n              <span class=\"mono-lg\">{{ errorDisplay }}</span>\n              <span class=\"unit\">mm</span>\n            </div>\n          </article>\n\n          <article class=\"card\">\n            <div class=\"card-top\">\n              <span class=\"label-sm upper muted\">h_pulpa / t_sim</span>\n              <span class=\"mono-sm muted\">HIL</span>\n            </div>\n            <div class=\"metric-split\">\n              <div class=\"metric-row\">\n                <span class=\"mono-lg\">{{ pulpDisplay }}</span>\n                <span class=\"unit\">m</span>\n              </div>\n              <div class=\"metric-row\">\n                <span class=\"mono-md muted\">{{ timeDisplay }}</span>\n                <span class=\"unit\">s</span>\n              </div>\n            </div>\n          </article>\n        </div>\n      </section>\n\n      <!-- Seccion 2: Instrumentacion Virtual ISA -->\n      <section class=\"scada-section\">\n        <div class=\"sec-head\">\n          <h2 class=\"sec-title\">Instrumentación Virtual ISA (Tabla 1)</h2>\n          <span class=\"body-sm muted\">4 lazos instrumentados · Muestreo 500 ms</span>\n        </div>\n        <div class=\"grid-gauges\">\n          <!-- Gauge 1: LIT-101 -->\n          <article class=\"card gauge-card\">\n            <div class=\"gauge-head\">\n              <div>\n                <h3 class=\"card-title\">LIT-101 Espuma (PV)</h3>\n                <p class=\"body-sm muted\">Nivel de espuma</p>\n              </div>\n              <span class=\"tag-pill tag-primary\">PV</span>\n            </div>\n            <div class=\"gauge-wrap\">\n              <svg viewBox=\"0 0 220 128\" class=\"gauge-svg\">\n                <path d=\"M 25 110 A 85 85 0 0 1 195 110\" fill=\"none\" stroke=\"#E8E7F1\" stroke-width=\"12\" stroke-linecap=\"round\" />\n                <path d=\"M 25 110 A 85 85 0 0 1 41.2 60.0\" fill=\"none\" stroke=\"#BA1A1A\" stroke-width=\"12\" />\n                <path d=\"M 41.2 60.0 A 85 85 0 0 1 71.4 34.3\" fill=\"none\" stroke=\"#B45309\" stroke-width=\"12\" />\n                <path d=\"M 71.4 34.3 A 85 85 0 0 1 148.6 34.3\" fill=\"none\" stroke=\"#15803D\" stroke-width=\"12\" />\n                <path d=\"M 148.6 34.3 A 85 85 0 0 1 178.8 60.0\" fill=\"none\" stroke=\"#B45309\" stroke-width=\"12\" />\n                <path d=\"M 178.8 60.0 A 85 85 0 0 1 195 110\" fill=\"none\" stroke=\"#BA1A1A\" stroke-width=\"12\" />\n                <line x1=\"110\" y1=\"16\" x2=\"110\" y2=\"33\" stroke=\"#00288E\" stroke-width=\"2.5\" stroke-linecap=\"round\" />\n                <g class=\"gauge-needle\" :transform=\"needleTransform(pvMm, 0, 500)\">\n                  <polygon points=\"107,110 110,34 113,110\" fill=\"#1A1B22\" />\n                  <circle cx=\"110\" cy=\"110\" r=\"6\" fill=\"#1A1B22\" />\n                </g>\n                <text x=\"20\" y=\"125\" class=\"svg-tick\">0</text>\n                <text x=\"180\" y=\"125\" class=\"svg-tick\">500</text>\n              </svg>\n              <div class=\"metric-row gauge-val\">\n                <span class=\"mono-lg\">{{ pvDisplay }}</span>\n                <span class=\"unit\">mm</span>\n              </div>\n            </div>\n            <div class=\"gauge-foot\">\n              <span class=\"body-sm muted\">SP: {{ spMm }} mm</span>\n              <span class=\"mono-sm muted\">0–500</span>\n            </div>\n          </article>\n\n          <!-- Gauge 2: LCV-101 -->\n          <article class=\"card gauge-card\">\n            <div class=\"gauge-head\">\n              <div>\n                <h3 class=\"card-title\">LCV-101 Dardo (MV)</h3>\n                <p class=\"body-sm muted\">Apertura válvula dardo</p>\n              </div>\n              <span class=\"tag-pill tag-secondary\">MV</span>\n            </div>\n            <div class=\"gauge-wrap\">\n              <svg viewBox=\"0 0 220 128\" class=\"gauge-svg\">\n                <path d=\"M 25 110 A 85 85 0 0 1 195 110\" fill=\"none\" stroke=\"#E8E7F1\" stroke-width=\"12\" stroke-linecap=\"round\" />\n                <path d=\"M 29.2 83.7 A 85 85 0 0 1 190.8 83.7\" fill=\"none\" stroke=\"#1E40AF\" stroke-width=\"12\" />\n                <path d=\"M 25 110 A 85 85 0 0 1 29.2 83.7\" fill=\"none\" stroke=\"#B45309\" stroke-width=\"12\" />\n                <path d=\"M 190.8 83.7 A 85 85 0 0 1 195 110\" fill=\"none\" stroke=\"#B45309\" stroke-width=\"12\" />\n                <g class=\"gauge-needle\" :transform=\"needleTransform(mvPct, 0, 100)\">\n                  <polygon points=\"107,110 110,34 113,110\" fill=\"#1A1B22\" />\n                  <circle cx=\"110\" cy=\"110\" r=\"6\" fill=\"#1A1B22\" />\n                </g>\n                <text x=\"20\" y=\"125\" class=\"svg-tick\">0</text>\n                <text x=\"180\" y=\"125\" class=\"svg-tick\">100</text>\n              </svg>\n              <div class=\"metric-row gauge-val\">\n                <span class=\"mono-lg\">{{ mvDisplay }}</span>\n                <span class=\"unit\">%</span>\n              </div>\n            </div>\n            <div class=\"gauge-foot\">\n              <span class=\"body-sm muted\">PID OB30</span>\n              <span class=\"mono-sm muted\">0–100</span>\n            </div>\n          </article>\n\n          <!-- Gauge 3: FIT-101 -->\n          <article class=\"card gauge-card\">\n            <div class=\"gauge-head\">\n              <div>\n                <h3 class=\"card-title\">FIT-101 Caudal Q_in</h3>\n                <p class=\"body-sm muted\">Alimentación pulpa</p>\n              </div>\n              <span class=\"tag-pill\">Q_in</span>\n            </div>\n            <div class=\"gauge-wrap\">\n              <svg viewBox=\"0 0 220 128\" class=\"gauge-svg\">\n                <path d=\"M 25 110 A 85 85 0 0 1 195 110\" fill=\"none\" stroke=\"#E8E7F1\" stroke-width=\"12\" stroke-linecap=\"round\" />\n                <path d=\"M 25 110 A 85 85 0 0 1 46.7 53.2\" fill=\"none\" stroke=\"#B45309\" stroke-width=\"12\" />\n                <path d=\"M 46.7 53.2 A 85 85 0 0 1 173.3 53.2\" fill=\"none\" stroke=\"#00288E\" stroke-width=\"12\" />\n                <path d=\"M 173.3 53.2 A 85 85 0 0 1 195 110\" fill=\"none\" stroke=\"#BA1A1A\" stroke-width=\"12\" />\n                <g class=\"gauge-needle\" :transform=\"needleTransform(qIn, 90, 210)\">\n                  <polygon points=\"107,110 110,34 113,110\" fill=\"#1A1B22\" />\n                  <circle cx=\"110\" cy=\"110\" r=\"6\" fill=\"#1A1B22\" />\n                </g>\n                <text x=\"16\" y=\"125\" class=\"svg-tick\">90</text>\n                <text x=\"180\" y=\"125\" class=\"svg-tick\">210</text>\n              </svg>\n              <div class=\"metric-row gauge-val\">\n                <span class=\"mono-lg\">{{ qInDisplay }}</span>\n                <span class=\"unit\">m³/h</span>\n              </div>\n            </div>\n            <div class=\"gauge-foot\">\n              <span class=\"body-sm muted\">Nominal: 150</span>\n              <span class=\"mono-sm muted\">90–210</span>\n            </div>\n          </article>\n\n          <!-- Gauge 4: FIT-102 -->\n          <article class=\"card gauge-card\">\n            <div class=\"gauge-head\">\n              <div>\n                <h3 class=\"card-title\">FIT-102 Aire Q_air</h3>\n                <p class=\"body-sm muted\">Inyección de aire</p>\n              </div>\n              <span class=\"tag-pill\">Q_air</span>\n            </div>\n            <div class=\"gauge-wrap\">\n              <svg viewBox=\"0 0 220 128\" class=\"gauge-svg\">\n                <path d=\"M 25 110 A 85 85 0 0 1 195 110\" fill=\"none\" stroke=\"#E8E7F1\" stroke-width=\"12\" stroke-linecap=\"round\" />\n                <path d=\"M 25 110 A 85 85 0 0 1 67.5 36.4\" fill=\"none\" stroke=\"#B45309\" stroke-width=\"12\" />\n                <path d=\"M 67.5 36.4 A 85 85 0 0 1 170.1 49.9\" fill=\"none\" stroke=\"#15803D\" stroke-width=\"12\" />\n                <path d=\"M 170.1 49.9 A 85 85 0 0 1 195 110\" fill=\"none\" stroke=\"#BA1A1A\" stroke-width=\"12\" />\n                <g class=\"gauge-needle\" :transform=\"needleTransform(qAir, 0, 12)\">\n                  <polygon points=\"107,110 110,34 113,110\" fill=\"#1A1B22\" />\n                  <circle cx=\"110\" cy=\"110\" r=\"6\" fill=\"#1A1B22\" />\n                </g>\n                <text x=\"20\" y=\"125\" class=\"svg-tick\">0</text>\n                <text x=\"186\" y=\"125\" class=\"svg-tick\">12</text>\n              </svg>\n              <div class=\"metric-row gauge-val\">\n                <span class=\"mono-lg\">{{ qAirDisplay }}</span>\n                <span class=\"unit\">Nm³/min</span>\n              </div>\n            </div>\n            <div class=\"gauge-foot\">\n              <span class=\"body-sm muted\">Óptimo: 4–9</span>\n              <span class=\"mono-sm muted\">0–12</span>\n            </div>\n          </article>\n        </div>\n      </section>\n\n      <!-- Seccion 3: Tendencias del Lazo de Control -->\n      <section class=\"scada-section\">\n        <div class=\"sec-head\">\n          <h2 class=\"sec-title\">Tendencias del Lazo de Control</h2>\n          <span class=\"body-sm muted\">Ventana móvil de 60 s</span>\n        </div>\n        <div class=\"grid-charts\">\n          <!-- Chart PV -->\n          <article class=\"card chart-card\">\n            <div class=\"chart-head\">\n              <div>\n                <h3 class=\"card-title\">Variable de Proceso — Espuma PV vs Setpoint ({{ spMm }} mm)</h3>\n                <p class=\"body-sm muted\">LIT-101 (mm) vs Setpoint ({{ spMm }} mm)</p>\n              </div>\n              <div class=\"legend\">\n                <span class=\"leg-item\"><span class=\"leg-pv\"></span>PV</span>\n                <span class=\"leg-item muted\"><span class=\"leg-sp\"></span>SP ({{ spMm }})</span>\n              </div>\n            </div>\n            <div class=\"chart-box\">\n              <svg viewBox=\"0 0 600 220\" class=\"chart-svg\">\n                <g stroke=\"#E8E7F1\" stroke-width=\"1\">\n                  <line x1=\"48\" y1=\"20\" x2=\"584\" y2=\"20\" />\n                  <line x1=\"48\" y1=\"54\" x2=\"584\" y2=\"54\" />\n                  <line x1=\"48\" y1=\"88\" x2=\"584\" y2=\"88\" />\n                  <line x1=\"48\" y1=\"122\" x2=\"584\" y2=\"122\" />\n                  <line x1=\"48\" y1=\"156\" x2=\"584\" y2=\"156\" />\n                </g>\n                <line x1=\"48\" y1=\"20\" x2=\"48\" y2=\"190\" stroke=\"#757684\" stroke-width=\"1\" />\n                <line x1=\"48\" y1=\"190\" x2=\"584\" y2=\"190\" stroke=\"#757684\" stroke-width=\"1\" />\n                <g class=\"svg-tick\" text-anchor=\"end\">\n                  <text x=\"42\" y=\"24\">500</text>\n                  <text x=\"42\" y=\"58\">400</text>\n                  <text x=\"42\" y=\"92\">300</text>\n                  <text x=\"42\" y=\"126\">200</text>\n                  <text x=\"42\" y=\"160\">100</text>\n                  <text x=\"42\" y=\"194\">0</text>\n                </g>\n                <text x=\"14\" y=\"105\" class=\"svg-axis\" transform=\"rotate(-90 14 105)\" text-anchor=\"middle\">mm</text>\n                <text x=\"316\" y=\"212\" class=\"svg-axis\" text-anchor=\"middle\">Tiempo</text>\n                <line x1=\"48\" y1=\"105\" x2=\"584\" y2=\"105\" stroke=\"#15803D\" stroke-width=\"1.5\" stroke-dasharray=\"6 4\" />\n                <polyline fill=\"none\" stroke=\"#00288E\" stroke-width=\"2.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" :points=\"pvPoints\" />\n              </svg>\n              <div v-if=\"pvHistory.length === 0\" class=\"chart-empty\">\n                <span>Esperando datos de LIT-101 (OPC UA :4840)</span>\n              </div>\n            </div>\n          </article>\n\n          <!-- Chart MV -->\n          <article class=\"card chart-card\">\n            <div class=\"chart-head\">\n              <div>\n                <h3 class=\"card-title\">Variable Manipulada — Válvula Dardo LCV-101 (%)</h3>\n                <p class=\"body-sm muted\">Acción PID (OB30) — LCV-101 (%)</p>\n              </div>\n              <div class=\"legend\">\n                <span class=\"leg-item\"><span class=\"leg-mv\"></span>MV (%)</span>\n              </div>\n            </div>\n            <div class=\"chart-box\">\n              <svg viewBox=\"0 0 600 220\" class=\"chart-svg\">\n                <g stroke=\"#E8E7F1\" stroke-width=\"1\">\n                  <line x1=\"48\" y1=\"20\" x2=\"584\" y2=\"20\" />\n                  <line x1=\"48\" y1=\"54\" x2=\"584\" y2=\"54\" />\n                  <line x1=\"48\" y1=\"88\" x2=\"584\" y2=\"88\" />\n                  <line x1=\"48\" y1=\"122\" x2=\"584\" y2=\"122\" />\n                  <line x1=\"48\" y1=\"156\" x2=\"584\" y2=\"156\" />\n                </g>\n                <line x1=\"48\" y1=\"20\" x2=\"48\" y2=\"190\" stroke=\"#757684\" stroke-width=\"1\" />\n                <line x1=\"48\" y1=\"190\" x2=\"584\" y2=\"190\" stroke=\"#757684\" stroke-width=\"1\" />\n                <g class=\"svg-tick\" text-anchor=\"end\">\n                  <text x=\"42\" y=\"24\">100</text>\n                  <text x=\"42\" y=\"58\">80</text>\n                  <text x=\"42\" y=\"92\">60</text>\n                  <text x=\"42\" y=\"126\">40</text>\n                  <text x=\"42\" y=\"160\">20</text>\n                  <text x=\"42\" y=\"194\">0</text>\n                </g>\n                <text x=\"14\" y=\"105\" class=\"svg-axis\" transform=\"rotate(-90 14 105)\" text-anchor=\"middle\">%</text>\n                <text x=\"316\" y=\"212\" class=\"svg-axis\" text-anchor=\"middle\">Tiempo</text>\n                <polyline fill=\"none\" stroke=\"#525C87\" stroke-width=\"2.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" :points=\"mvPoints\" />\n              </svg>\n              <div v-if=\"mvHistory.length === 0\" class=\"chart-empty\">\n                <span>Esperando acción PID (OB30)</span>\n              </div>\n            </div>\n          </article>\n        </div>\n      </section>\n    </main>\n  </div>\n</template>\n\n<script>\nexport default {\n  data() {\n    return {\n      connected: false,\n      endpoint: 'opc.tcp://192.168.50.10:4840',\n      spMm: 250,\n      pvMm: null,\n      mvPct: null,\n      qIn: null,\n      qAir: null,\n      hPulpa: null,\n      tSim: null,\n      pvHistory: [],\n      mvHistory: [],\n      maxPoints: 120\n    }\n  },\n  computed: {\n    errorDisplay() {\n      if (this.pvMm === null) return '0.0'\n      const err = this.spMm - this.pvMm\n      return (err >= 0 ? '+' : '') + err.toFixed(1)\n    },\n    pulpDisplay() {\n      return this.hPulpa === null ? '0.00' : this.hPulpa.toFixed(2)\n    },\n    timeDisplay() {\n      return this.tSim === null ? '0.0' : this.tSim.toFixed(1)\n    },\n    pvDisplay() {\n      return this.pvMm === null ? '0' : this.pvMm.toFixed(1)\n    },\n    mvDisplay() {\n      return this.mvPct === null ? '0' : this.mvPct.toFixed(1)\n    },\n    qInDisplay() {\n      return this.qIn === null ? '0' : this.qIn.toFixed(1)\n    },\n    qAirDisplay() {\n      return this.qAir === null ? '0' : this.qAir.toFixed(2)\n    },\n    pvPoints() {\n      return this.buildPoints(this.pvHistory, 0, 500)\n    },\n    mvPoints() {\n      return this.buildPoints(this.mvHistory, 0, 100)\n    }\n  },\n  methods: {\n    needleTransform(val, min, max) {\n      const numeric = val === null ? min : val\n      const clamped = Math.max(min, Math.min(max, numeric))\n      const ratio = (clamped - min) / (max - min)\n      const deg = -90 + ratio * 180\n      return `rotate(${deg.toFixed(1)} 110 110)`\n    },\n    buildPoints(series, min, max) {\n      if (!series.length) return ''\n      const xStart = 48\n      const xWidth = 536\n      const yBottom = 190\n      const yHeight = 170\n      const denom = Math.max(1, this.maxPoints - 1)\n      return series.map((v, idx) => {\n        const x = xStart + (idx / denom) * xWidth\n        const ratio = (Math.max(min, Math.min(max, v)) - min) / (max - min)\n        const y = yBottom - ratio * yHeight\n        return `${x.toFixed(1)},${y.toFixed(1)}`\n      }).join(' ')\n    },\n    handleIncoming(newMsg) {\n      if (!newMsg || !newMsg.payload) return\n      const p = newMsg.payload\n      if (typeof p.connected === 'boolean') this.connected = p.connected\n      if (typeof p.endpoint === 'string') this.endpoint = p.endpoint\n      if (typeof p.sp_mm === 'number') this.spMm = p.sp_mm\n      if (typeof p.pv_mm === 'number') {\n        this.connected = true\n        this.pvMm = p.pv_mm\n        this.mvPct = p.mv_pct\n        this.qIn = p.q_in\n        this.qAir = p.q_air\n        this.hPulpa = p.h_pulpa\n        this.tSim = p.t_sim\n        this.pvHistory.push(p.pv_mm)\n        this.mvHistory.push(p.mv_pct)\n        if (this.pvHistory.length > this.maxPoints) this.pvHistory.shift()\n        if (this.mvHistory.length > this.maxPoints) this.mvHistory.shift()\n      }\n    }\n  },\n  mounted() {\n    if (this.$socket && this.id) {\n      this.$socket.on('msg-input:' + this.id, (incoming) => {\n        this.handleIncoming(incoming)\n      })\n    }\n    if (this.msg) {\n      this.handleIncoming(this.msg)\n    }\n  },\n  watch: {\n    msg: {\n      deep: true,\n      immediate: true,\n      handler(newMsg) {\n        this.handleIncoming(newMsg)\n      }\n    }\n  }\n}\n</script>\n\n<style scoped>\n.scada-shell {\n  min-height: 100vh;\n  background: #F4F2FC;\n  color: #1A1B22;\n  font-family: 'Lato', sans-serif;\n}\n.scada-header {\n  position: sticky;\n  top: 0;\n  z-index: 20;\n  background: #FFFFFF;\n  border-bottom: 1px solid #C4C5D5;\n  padding: 10px 24px;\n}\n.header-inner {\n  max-width: 1440px;\n  margin: 0 auto;\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 16px;\n}\n.header-left {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n}\n.brand-mark {\n  background: #00288E;\n  color: #FFFFFF;\n  font-family: 'Spline Sans Mono', monospace;\n  font-size: 12px;\n  font-weight: 600;\n  padding: 8px 10px;\n  border-radius: 8px;\n}\n.header-title {\n  font-family: 'Red Hat Text', sans-serif;\n  font-size: 20px;\n  font-weight: 600;\n  margin: 0;\n  line-height: 1.2;\n}\n.header-sub {\n  font-size: 12px;\n  color: #444653;\n  margin: 2px 0 0;\n}\n.header-right {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n}\n.pill-sp, .pill-conn {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 6px 12px;\n  border-radius: 9999px;\n  border: 1px solid #C4C5D5;\n  background: #EEEDF7;\n}\n.pill-on { background: #DCFCE7; color: #14532D; border-color: #86EFAC; }\n.pill-off { background: #FFDAD6; color: #93000A; border-color: #FCA5A5; }\n.dot-primary { width: 8px; height: 8px; border-radius: 50%; background: #00288E; }\n.conn-dot { width: 8px; height: 8px; border-radius: 50%; }\n.dot-on { background: #15803D; }\n.dot-off { background: #BA1A1A; }\n.scada-main {\n  max-width: 1440px;\n  margin: 0 auto;\n  padding: 20px 24px 28px;\n  display: flex;\n  flex-direction: column;\n  gap: 20px;\n}\n.scada-section {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n.sec-head {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n}\n.sec-title {\n  font-family: 'Red Hat Text', sans-serif;\n  font-size: 16px;\n  font-weight: 600;\n  margin: 0;\n}\n.grid-status {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 16px;\n}\n.span-2 { grid-column: span 2; }\n.grid-gauges {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 16px;\n}\n.grid-charts {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 16px;\n}\n.card {\n  background: #FFFFFF;\n  border: 1px solid #C4C5D5;\n  border-radius: 12px;\n  padding: 16px;\n  display: flex;\n  flex-direction: column;\n  justify-content: space-between;\n  gap: 8px;\n}\n.card-top, .gauge-head, .chart-head, .gauge-foot, .metric-split {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n}\n.gauge-head, .chart-head { align-items: flex-start; }\n.card-title {\n  font-family: 'Red Hat Text', sans-serif;\n  font-size: 14px;\n  font-weight: 600;\n  margin: 0;\n}\n.status-detail { font-size: 14px; margin: 4px 0 0; color: #1A1B22; }\n.badge {\n  padding: 3px 10px;\n  border-radius: 9999px;\n  font-size: 11px;\n  font-weight: 700;\n  letter-spacing: 0.4px;\n}\n.badge-err { background: #FFDAD6; color: #93000A; }\n.badge-ok { background: #DCFCE7; color: #14532D; }\n.tag-pill {\n  font-family: 'Spline Sans Mono', monospace;\n  font-size: 11px;\n  padding: 3px 9px;\n  border-radius: 9999px;\n  background: #EEEDF7;\n  color: #444653;\n}\n.tag-primary { color: #00288E; }\n.tag-secondary { color: #525C87; }\n.gauge-wrap { display: flex; flex-direction: column; align-items: center; padding: 4px 0; }\n.gauge-svg { width: 100%; max-width: 210px; }\n.gauge-needle { transition: transform 250ms cubic-bezier(0.2, 0, 0, 1); }\n.gauge-val { margin-top: -8px; }\n.gauge-foot { padding-top: 8px; border-top: 1px solid #E8E7F1; }\n.metric-row { display: flex; align-items: baseline; gap: 4px; }\n.mono-lg { font-family: 'Spline Sans Mono', monospace; font-size: 28px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }\n.mono-md { font-family: 'Spline Sans Mono', monospace; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }\n.mono-sm { font-family: 'Spline Sans Mono', monospace; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }\n.label-sm { font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }\n.body-sm { font-size: 12px; margin: 2px 0 0; }\n.unit { font-size: 12px; color: #444653; }\n.upper { text-transform: uppercase; }\n.muted { color: #444653; }\n.svg-tick { font-family: 'Spline Sans Mono', monospace; font-size: 11px; fill: #444653; }\n.svg-axis { font-family: 'Lato', sans-serif; font-size: 11px; fill: #444653; }\n.chart-box { position: relative; width: 100%; }\n.chart-svg { width: 100%; height: auto; display: block; }\n.chart-empty {\n  position: absolute;\n  inset: 0;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  pointer-events: none;\n}\n.chart-empty span {\n  padding: 5px 12px;\n  border-radius: 8px;\n  background: #EEEDF7;\n  border: 1px solid #C4C5D5;\n  color: #444653;\n  font-size: 12px;\n}\n.legend { display: flex; align-items: center; gap: 14px; font-size: 12px; }\n.leg-item { display: inline-flex; align-items: center; gap: 6px; }\n.leg-pv { width: 14px; height: 2px; background: #00288E; display: inline-block; }\n.leg-mv { width: 14px; height: 2px; background: #525C87; display: inline-block; }\n.leg-sp { width: 14px; border-top: 2px dashed #15803D; display: inline-block; }\n@media (max-width: 1024px) {\n  .grid-status, .grid-gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n  .grid-charts { grid-template-columns: 1fr; }\n}\n@media (max-width: 640px) {\n  .grid-status, .grid-gauges { grid-template-columns: 1fr; }\n  .span-2 { grid-column: span 1; }\n}\n</style>",
-    "storeOutMessages": false,
-    "passthru": false,
-    "resendOnRefresh": true,
-    "templateScope": "local",
-    "className": "",
-    "x": 1150,
-    "y": 140,
-    "wires": [
-      []
-    ]
-  },
-  {
-    "id": "catch_all_errors",
-    "type": "catch",
-    "z": "tab_hil_ok20",
-    "name": "Capturar errores de red",
-    "scope": null,
-    "uncaught": false,
-    "x": 170,
-    "y": 380,
-    "wires": [
-      [
-        "debug_errors"
-      ]
-    ]
-  },
-  {
-    "id": "debug_errors",
-    "type": "debug",
-    "z": "tab_hil_ok20",
-    "name": "Log Errores HIL",
-    "active": true,
-    "tosidebar": true,
-    "console": true,
-    "tostatus": false,
-    "complete": "error",
-    "targetType": "msg",
-    "statusVal": "",
-    "statusType": "auto",
-    "x": 420,
-    "y": 380,
+    "name": "302 Redirect",
+    "statusCode": "302",
+    "headers": {},
+    "x": 690,
+    "y": 500,
     "wires": []
   }
 ]

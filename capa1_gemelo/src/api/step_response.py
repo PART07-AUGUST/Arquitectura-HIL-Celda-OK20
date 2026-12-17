@@ -14,6 +14,7 @@ class StepResponse(BaseModel):
     q_air: float
     valvula_colas_pct: float
     t_sim: float
+    active_scenario: str = "normal"
 
     @classmethod
     def from_state(cls, state: CellState) -> "StepResponse":
@@ -26,4 +27,5 @@ class StepResponse(BaseModel):
             q_air=state.q_air,
             valvula_colas_pct=state.valvula_colas_pct,
             t_sim=state.t_sim,
+            active_scenario=state.active_scenario,
         )

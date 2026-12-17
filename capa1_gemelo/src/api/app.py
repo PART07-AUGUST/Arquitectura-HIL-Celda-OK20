@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from src.api.disturbance_command import DisturbanceCommand
 from src.api.health_response import HealthResponse
+from src.api.scenario_command import ScenarioCommand
 from src.api.step_command import StepCommand
 from src.api.step_response import StepResponse
 from src.domain.cell_parameters import CellParameters
@@ -25,7 +26,7 @@ def create_app(parameters: CellParameters | None = None) -> FastAPI:
     app = FastAPI(
         title="Capa 1 — Gemelo Digital Celda Outokumpu OK-20",
         description="Planta virtual hidrodinamica HIL para celda de flotacion Rougher OK-20.",
-        version="2.0.0",
+        version="2.1.0",
     )
 
     app.add_middleware(
@@ -58,6 +59,11 @@ def create_app(parameters: CellParameters | None = None) -> FastAPI:
     @app.post("/api/v1/disturbance", response_model=StepResponse, tags=["Process"])
     async def update_disturbance(command: DisturbanceCommand) -> StepResponse:
         state = model.set_manual_q_in(q_in_m3_h=command.q_in_m3_h)
+        return StepResponse.from_state(state)
+
+    @app.post("/api/v1/scenario", response_model=StepResponse, tags=["Scenarios"])
+    async def activate_scenario(command: ScenarioCommand) -> StepResponse:
+        state = model.set_scenario(command.scenario)
         return StepResponse.from_state(state)
 
     @app.post("/api/v1/reset", response_model=StepResponse, tags=["Process"])

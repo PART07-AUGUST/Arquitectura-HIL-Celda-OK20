@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SCADA Celda Outokumpu OK-20 (HIL)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Red+Hat+Text:wght@500;600;700&family=Spline+Sans+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="scada-shell">
+    <header class="scada-header">
+      <div class="header-inner">
+        <div class="header-left">
+          <div class="brand-mark" aria-hidden="true">OK-20</div>
+          <div>
+            <h1 class="header-title">SCADA Celda Outokumpu OK-20 (HIL)</h1>
+            <p class="header-sub">Control de Nivel de Espuma · Lazo PID (OB30) · PLC S7-1200</p>
+          </div>
+        </div>
+        <div class="header-right">
+          <span class="pill-sp">
+            <span class="dot-primary"></span>
+            <span class="mono-sm">SP: <strong id="hdr-sp">250</strong> mm</span>
+          </span>
+          <span id="hdr-conn-pill" class="pill-conn pill-off">
+            <span id="hdr-conn-dot" class="conn-dot dot-off"></span>
+            <span id="hdr-conn-text" class="label-sm">ESPERANDO PLC</span>
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <main class="scada-main">
+      <!-- Seccion 1: Selector de Escenarios de Prueba HIL -->
+      <section class="scada-section" aria-labelledby="heading-escenarios">
+        <div class="sec-head">
+          <div class="sec-title-group">
+            <h2 id="heading-escenarios" class="sec-title">Escenarios de Prueba HIL y Simulación de Fallos</h2>
+            <span id="active-scenario-badge" class="scenario-pill">ACTIVO: NORMAL</span>
+          </div>
+          <span id="scenario-desc" class="body-sm muted">Operación nominal oficial (Q_in sinusoidal 150 ± 18 m³/h)</span>
+        </div>
+        <div class="card scenario-card">
+          <div class="scenario-grid" role="group" aria-label="Selector de escenarios HIL">
+            <button type="button" class="sc-btn is-active" data-scenario="normal">
+              <span class="sc-title">1. Normal</span>
+              <span class="sc-sub">Sinusoidal oficial</span>
+            </button>
+            <button type="button" class="sc-btn" data-scenario="carga_alta">
+              <span class="sc-title">2. Carga Alta</span>
+              <span class="sc-sub">Q_in = 185 m³/h</span>
+            </button>
+            <button type="button" class="sc-btn" data-scenario="descarga_baja">
+              <span class="sc-title">3. Descarga / Bajada</span>
+              <span class="sc-sub">Q_in = 110 m³/h</span>
+            </button>
+            <button type="button" class="sc-btn sc-warn" data-scenario="sobrecarga_extrema">
+              <span class="sc-title">4. Sobrecarga Extrema</span>
+              <span class="sc-sub">Q_in = 205 m³/h</span>
+            </button>
+            <button type="button" class="sc-btn sc-warn" data-scenario="anomalia_aire">
+              <span class="sc-title">5. Anomalía Aire</span>
+              <span class="sc-sub">Q_air = 9.8 Nm³/min</span>
+            </button>
+            <button type="button" class="sc-btn sc-danger" data-scenario="anomalia_sensor_ruido">
+              <span class="sc-title">6. Ruido LIT-101</span>
+              <span class="sc-sub">Interferencia ±25 mm</span>
+            </button>
+            <button type="button" class="sc-btn sc-danger" data-scenario="anomalia_sensor_congelado">
+              <span class="sc-title">7. Sensor Congelado</span>
+              <span class="sc-sub">LIT-101 trabado</span>
+            </button>
+            <button type="button" id="btn-reset-cell" class="sc-btn sc-reset">
+              <span class="sc-title">Reiniciar Celda</span>
+              <span class="sc-sub">250 mm · Normal</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Seccion 2: Panel de Deteccion de Anomalias en Vivo -->
+      <section class="scada-section" aria-labelledby="heading-anomalias">
+        <div class="sec-head">
+          <h2 id="heading-anomalias" class="sec-title">Monitor de Detección de Anomalías</h2>
+          <span id="anomaly-count" class="mono-sm muted">0 anomalías activas</span>
+        </div>
+        <div id="anomaly-panel" class="anomaly-banner anomaly-ok" role="status" aria-live="polite">
+          <div class="anomaly-head">
+            <span id="anomaly-dot" class="anomaly-dot"></span>
+            <strong id="anomaly-title">OPERACIÓN NORMAL — Esperando datos del PLC S7-1200</strong>
+          </div>
+          <div id="anomaly-list" class="anomaly-chips"></div>
+        </div>
+      </section>
+
+      <!-- Seccion 3: Estado del Enlace HIL -->
+      <section class="scada-section" aria-labelledby="heading-enlace">
+        <div class="sec-head">
+          <h2 id="heading-enlace" class="sec-title">Estado del Enlace HIL — PLC S7-1200 (OPC UA :4840)</h2>
+          <span id="plc-endpoint" class="mono-sm muted">opc.tcp://192.168.0.1:4840</span>
+        </div>
+        <div class="grid-status">
+          <article class="card span-2">
+            <div class="card-top">
+              <span class="label-sm upper muted">Estado PLC S7-1200</span>
+              <span id="plc-badge" class="badge badge-err">DESCONECTADO</span>
+            </div>
+            <p id="plc-detail" class="status-detail">Esperando PLC S7-1200 (OPC UA :4840)</p>
+          </article>
+
+          <article class="card">
+            <div class="card-top">
+              <span class="label-sm upper muted">Error (SP - PV)</span>
+              <span class="mono-sm muted">SP <span id="card-sp">250</span></span>
+            </div>
+            <div class="metric-row">
+              <span id="val-error" class="mono-lg">0.0</span>
+              <span class="unit">mm</span>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-top">
+              <span class="label-sm upper muted">h_pulpa / t_sim</span>
+              <span class="mono-sm muted">HIL</span>
+            </div>
+            <div class="metric-split">
+              <div class="metric-row">
+                <span id="val-hpulpa" class="mono-lg">0.00</span>
+                <span class="unit">m</span>
+              </div>
+              <div class="metric-row">
+                <span id="val-tsim" class="mono-md muted">0.0</span>
+                <span class="unit">s</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Seccion 4: Instrumentacion Virtual ISA -->
+      <section class="scada-section" aria-labelledby="heading-isa">
+        <div class="sec-head">
+          <h2 id="heading-isa" class="sec-title">Instrumentación Virtual ISA (Tabla 1)</h2>
+          <span class="body-sm muted">4 lazos instrumentados · Muestreo 500 ms</span>
+        </div>
+        <div class="grid-gauges">
+          <!-- LIT-101 -->
+          <article class="card gauge-card">
+            <div class="gauge-head">
+              <div>
+                <h3 class="card-title">LIT-101 Espuma (PV)</h3>
+                <p class="body-sm muted">Nivel de espuma</p>
+              </div>
+              <span class="tag-pill tag-primary">PV</span>
+            </div>
+            <div class="gauge-wrap">
+              <svg viewBox="0 0 220 128" class="gauge-svg" role="img" aria-label="Medidor LIT-101">
+                <path d="M 25 110 A 85 85 0 0 1 195 110" fill="none" stroke="#E8E7F1" stroke-width="12" stroke-linecap="round"></path>
+                <path d="M 25 110 A 85 85 0 0 1 41.2 60.0" fill="none" stroke="#BA1A1A" stroke-width="12"></path>
+                <path d="M 41.2 60.0 A 85 85 0 0 1 71.4 34.3" fill="none" stroke="#B45309" stroke-width="12"></path>
+                <path d="M 71.4 34.3 A 85 85 0 0 1 148.6 34.3" fill="none" stroke="#15803D" stroke-width="12"></path>
+                <path d="M 148.6 34.3 A 85 85 0 0 1 178.8 60.0" fill="none" stroke="#B45309" stroke-width="12"></path>
+                <path d="M 178.8 60.0 A 85 85 0 0 1 195 110" fill="none" stroke="#BA1A1A" stroke-width="12"></path>
+                <line x1="110" y1="16" x2="110" y2="33" stroke="#00288E" stroke-width="2.5" stroke-linecap="round"></line>
+                <g id="needle-pv" class="gauge-needle" transform="rotate(-90 110 110)">
+                  <polygon points="107,110 110,34 113,110" fill="#1A1B22"></polygon>
+                  <circle cx="110" cy="110" r="6" fill="#1A1B22"></circle>
+                </g>
+                <text x="20" y="125" class="svg-tick">0</text>
+                <text x="180" y="125" class="svg-tick">500</text>
+              </svg>
+              <div class="metric-row gauge-val">
+                <span id="val-pv" class="mono-lg">0</span>
+                <span class="unit">mm</span>
+              </div>
+            </div>
+            <div class="gauge-foot">
+              <span class="body-sm muted">Óptimo: 180–320</span>
+              <span class="mono-sm muted">0–500</span>
+            </div>
+          </article>
+
+          <!-- LCV-101 -->
+          <article class="card gauge-card">
+            <div class="gauge-head">
+              <div>
+                <h3 class="card-title">LCV-101 Dardo (MV)</h3>
+                <p class="body-sm muted">Apertura válvula dardo</p>
+              </div>
+              <span class="tag-pill tag-secondary">MV</span>
+            </div>
+            <div class="gauge-wrap">
+              <svg viewBox="0 0 220 128" class="gauge-svg" role="img" aria-label="Medidor LCV-101">
+                <path d="M 25 110 A 85 85 0 0 1 195 110" fill="none" stroke="#E8E7F1" stroke-width="12" stroke-linecap="round"></path>
+                <path d="M 29.2 83.7 A 85 85 0 0 1 190.8 83.7" fill="none" stroke="#1E40AF" stroke-width="12"></path>
+                <path d="M 25 110 A 85 85 0 0 1 29.2 83.7" fill="none" stroke="#B45309" stroke-width="12"></path>
+                <path d="M 190.8 83.7 A 85 85 0 0 1 195 110" fill="none" stroke="#B45309" stroke-width="12"></path>
+                <g id="needle-mv" class="gauge-needle" transform="rotate(-90 110 110)">
+                  <polygon points="107,110 110,34 113,110" fill="#1A1B22"></polygon>
+                  <circle cx="110" cy="110" r="6" fill="#1A1B22"></circle>
+                </g>
+                <text x="20" y="125" class="svg-tick">0</text>
+                <text x="180" y="125" class="svg-tick">100</text>
+              </svg>
+              <div class="metric-row gauge-val">
+                <span id="val-mv" class="mono-lg">0</span>
+                <span class="unit">%</span>
+              </div>
+            </div>
+            <div class="gauge-foot">
+              <span class="body-sm muted">PID OB30</span>
+              <span class="mono-sm muted">0–100</span>
+            </div>
+          </article>
+
+          <!-- FIT-101 -->
+          <article class="card gauge-card">
+            <div class="gauge-head">
+              <div>
+                <h3 class="card-title">FIT-101 Caudal Q_in</h3>
+                <p class="body-sm muted">Alimentación pulpa</p>
+              </div>
+              <span class="tag-pill">Q_in</span>
+            </div>
+            <div class="gauge-wrap">
+              <svg viewBox="0 0 220 128" class="gauge-svg" role="img" aria-label="Medidor FIT-101">
+                <path d="M 25 110 A 85 85 0 0 1 195 110" fill="none" stroke="#E8E7F1" stroke-width="12" stroke-linecap="round"></path>
+                <path d="M 25 110 A 85 85 0 0 1 46.7 53.2" fill="none" stroke="#B45309" stroke-width="12"></path>
+                <path d="M 46.7 53.2 A 85 85 0 0 1 173.3 53.2" fill="none" stroke="#00288E" stroke-width="12"></path>
+                <path d="M 173.3 53.2 A 85 85 0 0 1 195 110" fill="none" stroke="#BA1A1A" stroke-width="12"></path>
+                <g id="needle-qin" class="gauge-needle" transform="rotate(-90 110 110)">
+                  <polygon points="107,110 110,34 113,110" fill="#1A1B22"></polygon>
+                  <circle cx="110" cy="110" r="6" fill="#1A1B22"></circle>
+                </g>
+                <text x="16" y="125" class="svg-tick">90</text>
+                <text x="180" y="125" class="svg-tick">210</text>
+              </svg>
+              <div class="metric-row gauge-val">
+                <span id="val-qin" class="mono-lg">0</span>
+                <span class="unit">m³/h</span>
+              </div>
+            </div>
+            <div class="gauge-foot">
+              <span class="body-sm muted">Rango: 120–180</span>
+              <span class="mono-sm muted">90–210</span>
+            </div>
+          </article>
+
+          <!-- FIT-102 -->
+          <article class="card gauge-card">
+            <div class="gauge-head">
+              <div>
+                <h3 class="card-title">FIT-102 Aire Q_air</h3>
+                <p class="body-sm muted">Inyección de aire</p>
+              </div>
+              <span class="tag-pill">Q_air</span>
+            </div>
+            <div class="gauge-wrap">
+              <svg viewBox="0 0 220 128" class="gauge-svg" role="img" aria-label="Medidor FIT-102">
+                <path d="M 25 110 A 85 85 0 0 1 195 110" fill="none" stroke="#E8E7F1" stroke-width="12" stroke-linecap="round"></path>
+                <path d="M 25 110 A 85 85 0 0 1 67.5 36.4" fill="none" stroke="#B45309" stroke-width="12"></path>
+                <path d="M 67.5 36.4 A 85 85 0 0 1 170.1 49.9" fill="none" stroke="#15803D" stroke-width="12"></path>
+                <path d="M 170.1 49.9 A 85 85 0 0 1 195 110" fill="none" stroke="#BA1A1A" stroke-width="12"></path>
+                <g id="needle-qair" class="gauge-needle" transform="rotate(-90 110 110)">
+                  <polygon points="107,110 110,34 113,110" fill="#1A1B22"></polygon>
+                  <circle cx="110" cy="110" r="6" fill="#1A1B22"></circle>
+                </g>
+                <text x="20" y="125" class="svg-tick">0</text>
+                <text x="186" y="125" class="svg-tick">12</text>
+              </svg>
+              <div class="metric-row gauge-val">
+                <span id="val-qair" class="mono-lg">0</span>
+                <span class="unit">Nm³/min</span>
+              </div>
+            </div>
+            <div class="gauge-foot">
+              <span class="body-sm muted">Óptimo: 4–9</span>
+              <span class="mono-sm muted">0–12</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Seccion 5: Tendencias del Lazo de Control -->
+      <section class="scada-section" aria-labelledby="heading-tendencias">
+        <div class="sec-head">
+          <h2 id="heading-tendencias" class="sec-title">Tendencias del Lazo de Control</h2>
+          <span class="body-sm muted">Ventana móvil de 60 s</span>
+        </div>
+        <div class="grid-charts">
+          <article class="card chart-card">
+            <div class="chart-head">
+              <div>
+                <h3 class="card-title">Variable de Proceso — Espuma PV vs Setpoint (250 mm)</h3>
+                <p class="body-sm muted">LIT-101 (mm) vs Setpoint (250 mm)</p>
+              </div>
+              <div class="legend">
+                <span class="leg-item"><span class="leg-pv"></span>PV</span>
+                <span class="leg-item muted"><span class="leg-sp"></span>SP (250)</span>
+              </div>
+            </div>
+            <div class="chart-box">
+              <svg viewBox="0 0 600 220" class="chart-svg" role="img" aria-label="Tendencia PV vs SP">
+                <g stroke="#E8E7F1" stroke-width="1">
+                  <line x1="48" y1="20" x2="584" y2="20"></line>
+                  <line x1="48" y1="54" x2="584" y2="54"></line>
+                  <line x1="48" y1="88" x2="584" y2="88"></line>
+                  <line x1="48" y1="122" x2="584" y2="122"></line>
+                  <line x1="48" y1="156" x2="584" y2="156"></line>
+                </g>
+                <line x1="48" y1="20" x2="48" y2="190" stroke="#757684" stroke-width="1"></line>
+                <line x1="48" y1="190" x2="584" y2="190" stroke="#757684" stroke-width="1"></line>
+                <g class="svg-tick" text-anchor="end">
+                  <text x="42" y="24">500</text>
+                  <text x="42" y="58">400</text>
+                  <text x="42" y="92">300</text>
+                  <text x="42" y="126">200</text>
+                  <text x="42" y="160">100</text>
+                  <text x="42" y="194">0</text>
+                </g>
+                <text x="14" y="105" class="svg-axis" transform="rotate(-90 14 105)" text-anchor="middle">mm</text>
+                <text x="316" y="212" class="svg-axis" text-anchor="middle">Tiempo</text>
+                <line x1="48" y1="105" x2="584" y2="105" stroke="#15803D" stroke-width="1.5" stroke-dasharray="6 4"></line>
+                <polyline id="line-pv" fill="none" stroke="#00288E" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points=""></polyline>
+              </svg>
+              <div id="empty-pv" class="chart-empty">
+                <span>Esperando datos de LIT-101 (OPC UA :4840)</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="card chart-card">
+            <div class="chart-head">
+              <div>
+                <h3 class="card-title">Variable Manipulada — Válvula Dardo LCV-101 (%)</h3>
+                <p class="body-sm muted">Acción PID (OB30) — LCV-101 (%)</p>
+              </div>
+              <div class="legend">
+                <span class="leg-item"><span class="leg-mv"></span>MV (%)</span>
+              </div>
+            </div>
+            <div class="chart-box">
+              <svg viewBox="0 0 600 220" class="chart-svg" role="img" aria-label="Tendencia MV LCV-101">
+                <g stroke="#E8E7F1" stroke-width="1">
+                  <line x1="48" y1="20" x2="584" y2="20"></line>
+                  <line x1="48" y1="54" x2="584" y2="54"></line>
+                  <line x1="48" y1="88" x2="584" y2="88"></line>
+                  <line x1="48" y1="122" x2="584" y2="122"></line>
+                  <line x1="48" y1="156" x2="584" y2="156"></line>
+                </g>
+                <line x1="48" y1="20" x2="48" y2="190" stroke="#757684" stroke-width="1"></line>
+                <line x1="48" y1="190" x2="584" y2="190" stroke="#757684" stroke-width="1"></line>
+                <g class="svg-tick" text-anchor="end">
+                  <text x="42" y="24">100</text>
+                  <text x="42" y="58">80</text>
+                  <text x="42" y="92">60</text>
+                  <text x="42" y="126">40</text>
+                  <text x="42" y="160">20</text>
+                  <text x="42" y="194">0</text>
+                </g>
+                <text x="14" y="105" class="svg-axis" transform="rotate(-90 14 105)" text-anchor="middle">%</text>
+                <text x="316" y="212" class="svg-axis" text-anchor="middle">Tiempo</text>
+                <polyline id="line-mv" fill="none" stroke="#525C87" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points=""></polyline>
+              </svg>
+              <div id="empty-mv" class="chart-empty">
+                <span>Esperando acción PID (OB30)</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="./scada.js"></script>
+</body>
+</html>

@@ -13,3 +13,4 @@ class CellState:
     q_air: float
     valvula_colas_pct: float
     t_sim: float
+    active_scenario: str = "normal"

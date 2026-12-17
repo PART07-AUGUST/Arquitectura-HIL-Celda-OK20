@@ -5,6 +5,7 @@ from src.domain.cell_parameters import CellParameters
 from src.domain.cell_state import CellState
 from src.domain.disturbance_generator import DisturbanceGenerator
 from src.domain.level_sensor import LevelSensor
+from src.domain.scenario_type import ScenarioType
 
 
 class Ok20ProcessModel:
@@ -19,6 +20,7 @@ class Ok20ProcessModel:
         self._disturbance = DisturbanceGenerator(parameters=self._params, rng_seed=rng_seed)
         self._sensor = LevelSensor(parameters=self._params, rng_seed=rng_seed)
         self._lock = threading.Lock()
+        self._active_scenario: ScenarioType = ScenarioType.NORMAL
         self._state = self._build_initial_state()
 
     @property
@@ -43,7 +45,49 @@ class Ok20ProcessModel:
                     q_air=self._state.q_air,
                     valvula_colas_pct=self._state.valvula_colas_pct,
                     t_sim=self._state.t_sim,
+                    active_scenario=self._active_scenario.value,
                 )
+            return self._state
+
+    def set_scenario(self, scenario: ScenarioType) -> CellState:
+        with self._lock:
+            self._active_scenario = scenario
+            self._disturbance.set_manual_q_in(None)
+            self._disturbance.set_manual_q_air(None)
+            self._sensor.reset_faults()
+
+            if scenario == ScenarioType.CARGA_ALTA:
+                self._disturbance.set_manual_q_in(185.0)
+            elif scenario == ScenarioType.DESCARGA_BAJA:
+                self._disturbance.set_manual_q_in(110.0)
+            elif scenario == ScenarioType.SOBRECARGA_EXTREMA:
+                self._disturbance.set_manual_q_in(205.0)
+            elif scenario == ScenarioType.ANOMALIA_AIRE:
+                self._disturbance.set_manual_q_air(9.8)
+            elif scenario == ScenarioType.ANOMALIA_SENSOR_RUIDO:
+                self._sensor.set_noise_override(25.0)
+            elif scenario == ScenarioType.ANOMALIA_SENSOR_CONGELADO:
+                self._sensor.set_frozen(self._state.h_espuma_mm)
+
+            self._state = CellState(
+                h_pulpa=self._state.h_pulpa,
+                h_espuma_mm=self._state.h_espuma_mm,
+                q_in=(
+                    round(self._disturbance.manual_q_in_m3_h, 2)
+                    if self._disturbance.manual_q_in_m3_h is not None
+                    else self._state.q_in
+                ),
+                q_out=self._state.q_out,
+                q_concentrado=self._state.q_concentrado,
+                q_air=(
+                    round(self._disturbance.manual_q_air_nm3_min, 2)
+                    if self._disturbance.manual_q_air_nm3_min is not None
+                    else self._state.q_air
+                ),
+                valvula_colas_pct=self._state.valvula_colas_pct,
+                t_sim=self._state.t_sim,
+                active_scenario=self._active_scenario.value,
+            )
             return self._state
 
     def step(
@@ -95,12 +139,16 @@ class Ok20ProcessModel:
                 q_air=round(q_air, 2),
                 valvula_colas_pct=round(u_v * 100.0, 2),
                 t_sim=round(next_t_sim, 3),
+                active_scenario=self._active_scenario.value,
             )
             return self._state
 
     def reset(self) -> CellState:
         with self._lock:
+            self._active_scenario = ScenarioType.NORMAL
             self._disturbance.set_manual_q_in(None)
+            self._disturbance.set_manual_q_air(None)
+            self._sensor.reset_faults()
             self._state = self._build_initial_state()
             return self._state
 
@@ -116,4 +164,5 @@ class Ok20ProcessModel:
             q_air=self._params.nominal_air_flow_nm3_min,
             valvula_colas_pct=self._params.initial_dart_valve_pct,
             t_sim=0.0,
+            active_scenario=self._active_scenario.value,
         )

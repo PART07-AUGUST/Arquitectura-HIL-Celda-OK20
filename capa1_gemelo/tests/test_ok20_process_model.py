@@ -2,6 +2,7 @@ import pytest
 
 from src.domain.cell_parameters import CellParameters
 from src.domain.ok20_process_model import Ok20ProcessModel
+from src.domain.scenario_type import ScenarioType
 
 
 def _deterministic_params() -> CellParameters:
@@ -24,6 +25,7 @@ def test_initial_conditions_match_official_table() -> None:
     assert state.q_air == 6.5
     assert state.valvula_colas_pct == 52.0
     assert state.t_sim == 0.0
+    assert state.active_scenario == "normal"
 
 
 def test_opening_dart_valve_lowers_pulp_and_raises_froth_height() -> None:
@@ -70,3 +72,28 @@ def test_pulp_height_is_clamped_to_official_limits() -> None:
     for _ in range(600):
         low = model.step(dt_seconds=1.0, mv_valvula_pct=100.0, sp_aire=6.5)
     assert low.h_pulpa == pytest.approx(1.50, abs=1e-4)
+
+
+def test_load_unload_air_and_frozen_sensor_scenarios() -> None:
+    model = Ok20ProcessModel(parameters=_deterministic_params(), rng_seed=42)
+
+    carga = model.set_scenario(ScenarioType.CARGA_ALTA)
+    assert carga.q_in == 185.0
+    assert carga.active_scenario == "carga_alta"
+
+    descarga = model.set_scenario(ScenarioType.DESCARGA_BAJA)
+    assert descarga.q_in == 110.0
+
+    sobrecarga = model.set_scenario(ScenarioType.SOBRECARGA_EXTREMA)
+    assert sobrecarga.q_in == 205.0
+
+    aire = model.set_scenario(ScenarioType.ANOMALIA_AIRE)
+    assert aire.q_air == 9.8
+
+    model.set_scenario(ScenarioType.ANOMALIA_SENSOR_CONGELADO)
+    frozen_first = model.step(dt_seconds=0.5, mv_valvula_pct=90.0)
+    frozen_second = model.step(dt_seconds=0.5, mv_valvula_pct=90.0)
+    assert frozen_first.h_espuma_mm == frozen_second.h_espuma_mm
+
+    restored = model.set_scenario(ScenarioType.NORMAL)
+    assert restored.active_scenario == "normal"
