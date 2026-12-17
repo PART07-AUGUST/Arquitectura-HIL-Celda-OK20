@@ -72,7 +72,19 @@
     lineMv: document.getElementById("line-mv"),
     emptyPv: document.getElementById("empty-pv"),
     emptyMv: document.getElementById("empty-mv"),
-    resetBtn: document.getElementById("btn-reset-cell")
+    resetBtn: document.getElementById("btn-reset-cell"),
+    mimicQin: document.getElementById("mimic-qin"),
+    mimicQair: document.getElementById("mimic-qair"),
+    mimicPv: document.getElementById("mimic-pv"),
+    mimicQconc: document.getElementById("mimic-qconc"),
+    mimicLcv: document.getElementById("mimic-lcv"),
+    mimicHpulpaLbl: document.getElementById("mimic-hpulpa-lbl"),
+    mimicFrothRect: document.getElementById("mimic-froth-rect"),
+    mimicPulpRect: document.getElementById("mimic-pulp-rect"),
+    mimicInterfaceLine: document.getElementById("mimic-interface-line"),
+    mimicSpLine: document.getElementById("mimic-sp-line"),
+    mimicDartPlug: document.getElementById("mimic-dart-plug"),
+    mimicBubbles: document.getElementById("mimic-bubbles")
   };
 
   const scenarioButtons = Array.from(document.querySelectorAll(".sc-btn[data-scenario]"));
@@ -195,6 +207,47 @@
       : "Esperando PLC S7-1200 (OPC UA :4840)";
   }
 
+  function updateTankMimic(t, spMm) {
+    const tankTop = 60;
+    const tankHeight = 200;
+    const tankBottom = tankTop + tankHeight;
+
+    // Map froth depth [0..500 mm] to visual froth thickness [0..90 px] from overflow lip.
+    const clampedFroth = Math.max(0, Math.min(500, t.pv_mm));
+    const frothPx = (clampedFroth / 500) * 90;
+    const interfaceY = tankTop + frothPx;
+    const pulpHeightPx = Math.max(20, tankBottom - interfaceY);
+
+    els.mimicFrothRect.setAttribute("y", tankTop.toFixed(1));
+    els.mimicFrothRect.setAttribute("height", frothPx.toFixed(1));
+    els.mimicPulpRect.setAttribute("y", interfaceY.toFixed(1));
+    els.mimicPulpRect.setAttribute("height", pulpHeightPx.toFixed(1));
+    els.mimicInterfaceLine.setAttribute("y1", interfaceY.toFixed(1));
+    els.mimicInterfaceLine.setAttribute("y2", interfaceY.toFixed(1));
+
+    const spPx = (Math.max(0, Math.min(500, spMm)) / 500) * 90;
+    const spY = tankTop + spPx;
+    els.mimicSpLine.setAttribute("y1", spY.toFixed(1));
+    els.mimicSpLine.setAttribute("y2", spY.toFixed(1));
+
+    // Dart plug lifts up as MV increases (0% = seated at 0px, 100% = lifted -16px).
+    const liftPx = -(Math.max(0, Math.min(100, t.mv_pct)) / 100) * 16;
+    els.mimicDartPlug.setAttribute("transform", "translate(0, " + liftPx.toFixed(1) + ")");
+
+    // Bubble visibility reflects air injection Q_air.
+    const airOpacity = Math.max(0.15, Math.min(1.0, t.q_air / 9.0));
+    els.mimicBubbles.setAttribute("opacity", airOpacity.toFixed(2));
+
+    const qOut = typeof t.q_out === "number" ? t.q_out : 0;
+    const qConc = typeof t.q_concentrado === "number" ? t.q_concentrado : 0;
+    els.mimicQin.textContent = "Q_in: " + t.q_in.toFixed(1) + " m³/h";
+    els.mimicQair.textContent = "Q_air: " + t.q_air.toFixed(2) + " Nm³/min";
+    els.mimicPv.textContent = t.pv_mm.toFixed(1) + " mm";
+    els.mimicQconc.textContent = "Q_conc: " + qConc.toFixed(1) + " m³/h";
+    els.mimicLcv.textContent = "MV: " + t.mv_pct.toFixed(1) + " % · Q_out: " + qOut.toFixed(1) + " m³/h";
+    els.mimicHpulpaLbl.textContent = "Pulpa (h_pulpa): " + t.h_pulpa.toFixed(3) + " m";
+  }
+
   function applyTelemetry(t, spMm) {
     if (t.updated_at_ms !== state.lastUpdatedMs) {
       state.lastUpdatedMs = t.updated_at_ms;
@@ -230,6 +283,8 @@
     renderPolyline(els.lineMv, state.mvHistory, 0, 100);
     els.emptyPv.hidden = state.pvHistory.length > 0;
     els.emptyMv.hidden = state.mvHistory.length > 0;
+
+    updateTankMimic(t, spMm);
 
     if (t.active_scenario) {
       renderScenarioHighlight(t.active_scenario);
